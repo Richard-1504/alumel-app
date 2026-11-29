@@ -457,7 +457,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="1.96.0";
+const APP_VER="1.96.1";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2453,11 +2453,14 @@ function matLineas(sel,items,fil){const r0=despieceSel(sel,items),res=fil?filtra
       const pl=pools[o.id||"d"]=pools[o.id||"d"]||{...o.invDesc},q=it.cant||1;[[r.fijo,"fijo · templado","fijo"],[r.movil,"móvil · templado","móvil"]].forEach(([w,nt,tp])=>{const k0=cm(w)+"x"+cm(it.alto),kk=pl[tp+"|"+k0]!=null?tp+"|"+k0:k0,u=Math.min(q,+pl[kk]||0);if(u>0){pl[kk]-=u;const k=mdVid(w,it.alto,nt);R[k]=(R[k]||0)+u}})});return R})(),old=S._pdfSel,oldC=S.cortesSel;S._pdfSel=sel;S.cortesSel=sel;const L=[];
   try{const lamN=(key,rr,W,H,k)=>{const {rects}=lamQuitar(key,rr),O=opcionesLam(rects,W,H,k||0,key);if(!O.length)return 0;return (O.find(o=>o.id===lamOpcSel(key))||O[0]).n};
     /* perfiles: se juntan por referencia y color, sin importar si son de ventana, puerta o cocina */
-    const G={};for(const p of res.per){const r=refPedido(p),c=p.color||"",k=r.toLowerCase()+"|"+c.toLowerCase();(G[k]=G[k]||{r,c,cortes:[]}).cortes.push(...p.cortes)}
-    Object.values(G).sort((a,b)=>a.r.localeCompare(b.r,"es",{numeric:true})||a.c.localeCompare(b.c)).forEach(g=>{const nom=(g.r+(g.c?" "+g.c:"")).trim(),key="per:"+nom.toLowerCase();
-      if(/^a15$/i.test(g.r)){const m=g.cortes.reduce((a,x)=>a+x.largo*x.cant,0)/1000;if(m>0)L.push({g:"Perfiles de aluminio",key,nom,need:Math.round(m*100)/100,u:"m",paso:.5,txt:q=>`${nfm(q)} m ${nomProv(nom)}`});return}
-      const pp={cortes:g.cortes},n=barras(g.cortes,kerfDe(pp)).length;if(n)L.push({g:"Perfiles de aluminio",key,nom,need:n,u:"barras",paso:1,txt:q=>`${q} ${nomProv(nom)}`})});
-    if(res.esc){const ea=+(S.cfg.cocina?.escuadraAncho??2),m=res.esc*ea/100,x=L.find(l=>/^a15/i.test(l.nom)&&l.u==="m");if(x)x.need=Math.round((x.need+m)*100)/100;else L.push({g:"Perfiles de aluminio",key:"per:a15",nom:"A15",need:Math.round(m*100)/100,u:"m",paso:.5,txt:q=>`${nfm(q)} m A15`})}
+    /* Agrupados por familia (ventanas 744, ventanas 8025, puertas, cocinas, otros); una referencia que se use en varias va con la primera */
+    const famOrd=f=>/^serie 744/i.test(f)?0:/^serie 8025/i.test(f)?1:/^serie/i.test(f)?2:/^puerta/i.test(f)?3:/^cocina/i.test(f)?4:5,
+      famLbl=f=>/^serie/i.test(f)?"Ventanas "+f.toLowerCase():/^puerta/i.test(f)?"Puertas":/^cocina/i.test(f)?"Cocinas":"Otros perfiles";
+    const G={};for(const p of res.per){const r=refPedido(p),c=p.color||"",k=r.toLowerCase()+"|"+c.toLowerCase(),gg=G[k]=G[k]||{r,c,cortes:[],fam:p.sistema||""};gg.cortes.push(...p.cortes);if(famOrd(p.sistema||"")<famOrd(gg.fam))gg.fam=p.sistema||""}
+    Object.values(G).sort((a,b)=>famOrd(a.fam)-famOrd(b.fam)||famLbl(a.fam).localeCompare(famLbl(b.fam))||a.r.localeCompare(b.r,"es",{numeric:true})||a.c.localeCompare(b.c)).forEach(g=>{const nom=(g.r+(g.c?" "+g.c:"")).trim(),key="per:"+nom.toLowerCase(),GP="Perfiles · "+famLbl(g.fam);
+      if(/^a15$/i.test(g.r)){const m=g.cortes.reduce((a,x)=>a+x.largo*x.cant,0)/1000;if(m>0)L.push({g:GP,key,nom,need:Math.round(m*100)/100,u:"m",paso:.5,txt:q=>`${nfm(q)} m ${nomProv(nom)}`});return}
+      const pp={cortes:g.cortes},n=barras(g.cortes,kerfDe(pp)).length;if(n)L.push({g:GP,key,nom,need:n,u:"barras",paso:1,txt:q=>`${q} ${nomProv(nom)}`})});
+    if(res.esc){const ea=+(S.cfg.cocina?.escuadraAncho??2),m=res.esc*ea/100,x=L.find(l=>/^a15/i.test(l.nom)&&l.u==="m");if(x)x.need=Math.round((x.need+m)*100)/100;else L.push({g:"Perfiles · Cocinas",key:"per:a15",nom:"A15",need:Math.round(m*100)/100,u:"m",paso:.5,txt:q=>`${nfm(q)} m A15`})}
     for(const [n,c] of res.acc){if(!(+c>0)||/^Láminas de PVC|^Escuadras/i.test(n))continue;const m=/\(m\)\s*$/.test(n),par=/\(par\)/.test(n),nom=n.replace(/\s*\((m|par|piezas)\)\s*$/,"");
       L.push({g:"Accesorios",key:"acc:"+n,nom,need:m?Math.round(c*100)/100:Math.ceil(c-1e-9),u:m?"m":par?"pares":"und",paso:1,txt:q=>m?`${nfm(q)} m ${minus(nom)}`:`${q}${par?" pares":""} ${minus(nom)}`})}
     Object.entries(res.vid.reduce((m,v)=>((m[v.vidrio]=m[v.vidrio]||[]).push(v),m),{})).forEach(([vn,Lv])=>{const vv=vidNom(vn),Lg=S.cfg.laminaVidrio||{ancho:330,alto:214},la=+vv.lamA||+Lg.ancho||330,lh=+vv.lamH||+Lg.alto||214;
