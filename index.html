@@ -457,7 +457,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="1.95.0";
+const APP_VER="1.95.1";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -893,17 +893,23 @@ function vidriosDivision(it){const dv=S.cfg.division||{},A=it.ancho||0,H=it.alto
        Si tampoco, se mira si hay con 6 cm de diferencia (eso lo tienes que aprobar). Si no hay nada, se sugiere la ideal para pedir. */
     const ws=Object.keys(st).map(Number),ideal=(+(dv.difMax??5))*10,maxAp=ideal+10,
       disp=(f,m)=>{const okF=(SF[f]||0)>0||(SA[f]||0)>0;if(!okF)return false;const usaA=!((SF[f]||0)>0);return (SM[m]||0)>0||((SA[m]||0)-(usaA&&f===m?1:0))>0};
-    const cands=[];for(const f of ws)for(const m of ws){const d=m-f;if(d<0||d>maxAp||f+m<A+tr)continue;cands.push({f,m,d,disp:disp(f,m)})}
-    const orden=(a,b)=>(a.d===ideal?0:1)-(b.d===ideal?0:1)||b.d-a.d||(a.f+a.m)-(b.f+b.m);
+    /* Traslape entre el mínimo y el máximo de Ajustes. Dentro de eso: primero 5 cm de diferencia, luego menos; con igual diferencia, el que menos traslape deje */
+    const trMax=Math.max(tr,(+(dv.traslapeMax??5))*10);
+    const cands=[];for(const f of ws)for(const m of ws){const d=m-f;if(d<0||d>maxAp||f+m<A+tr)continue;cands.push({f,m,d,disp:disp(f,m),ok:f+m<=A+trMax})}
+    const orden=(a,b)=>(a.ok?0:1)-(b.ok?0:1)||(a.ok?((a.d===ideal?0:1)-(b.d===ideal?0:1)||b.d-a.d||(a.f+a.m)-(b.f+b.m)):((a.f+a.m)-(b.f+b.m)||(a.d===ideal?0:1)-(b.d===ideal?0:1)||b.d-a.d));
     const out=(c,extra)=>({fijo:c.f,movil:c.m,traslape:c.f+c.m-A,modo:"estandar",disponible:c.disp,stockF:(SF[c.f]||0)+(SA[c.f]||0),stockM:(SM[c.m]||0)+(SA[c.m]||0),dif:c.d,...extra});
-    const enStock=cands.filter(c=>c.disp&&c.d<=ideal).sort(orden);if(enStock.length)return out(enStock[0]);
-    const c6=cands.filter(c=>c.disp&&c.d>ideal).sort((a,b)=>(a.f+a.m)-(b.f+b.m))[0];
+    const enStock=cands.filter(c=>c.disp&&c.ok&&c.d<=ideal).sort(orden);if(enStock.length)return out(enStock[0]);
+    const c6=cands.filter(c=>c.disp&&c.ok&&c.d>ideal).sort((a,b)=>(a.f+a.m)-(b.f+b.m))[0];
     if(c6&&it.div6&&+it.div6.f===c6.f&&+it.div6.m===c6.m)return out(c6,{aprobado6:true});alt6=c6||null;
-    const pedir=cands.filter(c=>c.d<=ideal).sort(orden)[0];
+    const pedir=cands.filter(c=>c.d<=ideal&&c.ok).sort(orden)[0];
     if(pedir)return out(pedir,{alt6:c6||null})}
-  const id5=(+(dv.difMax??5))*10,f0=Math.max(paso,Math.ceil((A+tr-id5)/2/paso-1e-9)*paso),fijo=f0,movil=f0+id5,T=fijo+movil;
+  /* Sin catálogo (o nada en rango): medidas de cada "paso" con la misma regla */
+  const id5=(+(dv.difMax??5))*10,trM=Math.max(tr,(+(dv.traslapeMax??5))*10),G=[];for(let w=paso;w<=A+trM;w+=paso)G.push(w);
+  const opc=[];for(const f of G)for(const m of G){const d=m-f;if(d<0||d>id5||f+m<A+tr)continue;opc.push({f,m,d,ok:f+m<=A+trM})}
+  opc.sort((a,b)=>(a.ok?0:1)-(b.ok?0:1)||(a.ok?((a.d===id5?0:1)-(b.d===id5?0:1)||b.d-a.d||(a.f+a.m)-(b.f+b.m)):((a.f+a.m)-(b.f+b.m)||b.d-a.d)));
+  const g0=opc[0]||{f:Math.ceil((A+tr)/2/paso)*paso,m:Math.ceil((A+tr)/2/paso)*paso},fijo=g0.f,movil=g0.m,T=fijo+movil;
   const esp=it.divModo==="especial"||cat.length>0||hayCat;
-  return {fijo,movil,traslape:T-A,modo:esp?"especial":"estandar",sinCatalogo:!hayCat,auto:it.divModo!=="especial"&&esp,dif:id5,alt6}}
+  return {fijo,movil,traslape:T-A,modo:esp?"especial":"estandar",sinCatalogo:!hayCat,auto:it.divModo!=="especial"&&esp,dif:movil-fijo,alt6}}
 const precioDivM2=r=>r.modo==="especial"?(+S.cfg.division.especialM2||0):(+S.cfg.division.templadoM2||0);
 /* ===== Cocina · gabinete superior (todo en nave de ducha, cortes a 45°) =====
    Puertas de máximo 32 cm, en pares y la sola al final. Descuentos: 2 cm en cada extremo, 3,8 entre pares, 2,5 entre un par y la sola. */
@@ -2777,7 +2783,7 @@ function vAjustes(){
    <div class="field full"><label for="esc-txt">Medidas de escuadras A15 para puertas especiales (cm)</label><input id="esc-txt" class="cin" data-cfg="escuadrasTxt" value="${esc(c.escuadrasTxt||"")}" placeholder="Ej: 2, 3, 5"><span class="hint">Separadas por coma. Salen como botones rápidos al elegir A15 en una puerta especial.</span></div>${fld("cc-dp","Lámina PVC: menos por medida (cm)","cocina.descPvc",c.cocina.descPvc,"",true)}</div>
    <h3>Descuentos de despiece (mm)</h3><span class="small muted">Valores iniciales de referencia. Ajústalos a la línea de perfil que trabajas.</span>
    ${Object.keys(c.desc).filter(k=>TIPOS[k]&&!TIPOS[k].oculto&&!TIPOS[k].div).map(k=>`<h3 class="small">${TIPOS[k].corto}</h3><div class="fgrid">${dl(TIPOS[k].corto,k)}</div>`).join("")}
-   <h3>Divisiones de baño</h3><div class="fgrid">${fld("dv-paso","Vidrios de cada (cm)","division.paso",c.division.paso)}${fld("dv-dif","Móvil más ancho que el fijo (cm)","division.difMax",c.division.difMax??5,"La medida ideal. Si no hay en bodega, se busca con menos diferencia hasta que sean iguales; con 1 cm más hay que aprobarlo.",true)}${fld("dv-tr","Traslape mínimo (cm)","division.traslape",c.division.traslape,"",true)}</div>`)}
+   <h3>Divisiones de baño</h3><div class="fgrid">${fld("dv-paso","Vidrios de cada (cm)","division.paso",c.division.paso)}${fld("dv-dif","Móvil más ancho que el fijo (cm)","division.difMax",c.division.difMax??5,"La medida ideal. Si no hay en bodega, se busca con menos diferencia hasta que sean iguales; con 1 cm más hay que aprobarlo.",true)}${fld("dv-trx","Traslape máximo (cm)","division.traslapeMax",c.division.traslapeMax??5,"Lo que más se pueden cruzar el fijo y el móvil.",true)}${fld("dv-tr","Traslape mínimo (cm)","division.traslape",c.division.traslape,"",true)}</div>`)}
 
   ${sec("aj-instalacion","Mano de obra y ganancia","Mano de obra por sistema, margen, recargos y redondeo",`
    <div class="tbl-wrap"><table><thead><tr><th>Sistema</th><th class="n">Mano de obra $/unidad</th></tr></thead><tbody>
