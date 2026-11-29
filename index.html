@@ -457,7 +457,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="1.95.1";
+const APP_VER="1.96.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2351,11 +2351,14 @@ const tkS=sel=>sel==="__prod"&&S.prodId?"__prod:"+S.prodId:sel;
 const CHEV_R=`<svg width="10" height="16" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted);flex:none"><path d="M2 2l8 8-8 8"/></svg>`;
 const numCorto=o=>"#"+(o.numero||"?");
 function orgTxt(org,pdf){return Object.entries(org).map(([id,n])=>{const o=obra(id);return (o?numCorto(o):"?")+" ×"+n}).join(pdf?"  ":" · ")}
-function prodObra(){const ids=prodIds(),items=[];ids.forEach(id=>{const its=obra(id).items||[],LL=letrasObra(its);its.forEach((it,i)=>{if(!it.fuera)items.push({...it,_o:id,_let:LL[i]})})});
+/* Qué ítems de cada obra entran en la producción (sin elegir = todos) */
+const itemsObraOk=o=>(o?.items||[]).map((it,i)=>i).filter(i=>!o.items[i].fuera&&o.items[i].tipo!=="otro");
+function prodIdx(g,oid){const o=obra(oid),todos=itemsObraOk(o),sel=g?.itemsSel?.[oid];return Array.isArray(sel)?todos.filter(i=>sel.includes(i)):todos}
+function prodObra(){const ids=prodIds(),g=prodGet(),items=[];ids.forEach(id=>{const its=obra(id).items||[],LL=letrasObra(its),ok=new Set(prodIdx(g,id));its.forEach((it,i)=>{if(!it.fuera&&ok.has(i))items.push({...it,_o:id,_let:LL[i]})})});
   return {id:"__prod",items,_titulo:prodNombre()+": "+ids.map(id=>numCot(obra(id))).join(", ")}}
 function prodDatos(){const P=prodGet(),ids=prodIds(),res=despieceSel("__prod",prodObra().items);
   const per=res.per.map(p=>{const key=perKey(p),n=barras(p.cortes,kerfDe(p)).length,q=false,m=+P.mas[key]||0;return {p,key,n,q,m,compra:Math.max(0,n+m)}});
-  let sep=0;ids.forEach(id=>{const r=sumarDespiece((obra(id).items||[]).filter(it=>!it.fuera));r.per.forEach(p=>sep+=barras(p.cortes,kerfDe(p)).length)});
+  let sep=0;ids.forEach(id=>{const ok=new Set(prodIdx(P,id)),r=sumarDespiece((obra(id).items||[]).filter((it,i)=>!it.fuera&&ok.has(i)));r.per.forEach(p=>sep+=barras(p.cortes,kerfDe(p)).length)});
   const juntas=per.reduce((a,x)=>a+x.n,0);return {P,ids,res,per,sep,juntas}}
 function vProd(){const g=S.param&&prodDe(S.param);if(S.param&&!g)return emptyBox("Producción no encontrada","Puede que la hayan borrado.",`<button class="btn" data-act="go" data-v="prod">Volver</button>`);
   if(g){if(S.prodId!==g.id)prodActivar(g.id);return vProdGrupo(g)}
@@ -2372,7 +2375,10 @@ function vProd(){const g=S.param&&prodDe(S.param);if(S.param&&!g)return emptyBox
   ${te.length?`<details class="prod-ter"><summary class="sec-t">Terminadas · ${te.length}</summary><div class="panel ipanel">${te.map(fila).join("")}</div></details>`:""}`}
 function vProdGrupo(g){const ids=prodIds(),D=ids.length?prodDatos():null,ter=g.estado==="terminada";
   const rep=ids.filter(id=>prodOtras(id,g.id).length);
-  const fila=o=>{const ot=prodOtras(o.id,g.id);return `<div class="prod-o${ot.length?" rep":""}"><span class="grow"><b>${esc(tituloObra(o))}</b><br><span class="small muted">${numCot(o)} · ${areaDe(o)==="vidrios"?"Vidrios":"Taller"} · ${(o.items||[]).filter(i=>!i.fuera).length} ítem(s)${o.estado==="instalada"?" · instalada":""}</span>${ot.length?`<br>${avisoRep("También está en "+esc(ot.join(", ")))}`:""}</span><button class="btn sm" data-act="prod-quitar-obra" data-id="${o.id}" aria-label="Quitar ${esc(numCot(o))}">Quitar</button></div>`};
+  const fila=o=>{const ot=prodOtras(o.id,g.id),tot=itemsObraOk(o),sel=prodIdx(g,o.id),parcial=sel.length<tot.length;
+    const cats=[...new Set(sel.map(i=>catLbl(catDe(o.items[i]))))].join(", ");
+    return `<div class="prod-o${ot.length?" rep":""}" style="flex-wrap:wrap"><span class="grow"><b>${esc(tituloObra(o))}</b><br><span class="small muted">${numCot(o)} · ${areaDe(o)==="vidrios"?"Vidrios":"Taller"}${o.estado==="instalada"?" · instalada":""}</span><br><span class="small" style="font-weight:600;color:${parcial?"var(--accent)":"var(--muted)"}">${parcial?`${sel.length} de ${tot.length} ítems: ${esc(cats||"ninguno")}`:`Todos los ítems (${tot.length})`}</span>${ot.length?`<br>${avisoRep("Hay ítems que también están en "+esc(ot.join(", ")))}`:""}</span>
+     <span class="row" style="gap:6px"><button class="btn sm" data-act="prod-items" data-id="${o.id}">Elegir ítems</button><button class="btn sm" data-act="prod-quitar-obra" data-id="${o.id}" aria-label="Quitar ${esc(numCot(o))}">Quitar</button></span></div>`};
   return `${backBtn()}
   <div class="head"><div class="grow"><div class="eyebrow">Producción${ter?" · terminada":""} · ${fechaCorta(g.fecha||hoy())}</div><h1>${esc(prodNombre(g))}</h1></div></div>
   ${rep.length?`<div class="note"><b>Ojo: ${rep.length===1?"una obra está":rep.length+" obras están"} también en otra producción.</b> Revisa para no fabricar${rep.length===1?"la":"las"} ni pedir material dos veces.</div>`:""}
@@ -2385,9 +2391,20 @@ function vProdGrupo(g){const ids=prodIds(),D=ids.length?prodDatos():null,ter=g.e
   ${D.sep>D.juntas?`<div class="note ok">Juntando estas obras te ahorras <b>${D.sep-D.juntas} barra${D.sep-D.juntas===1?"":"s"}</b>.</div>`:""}
   <div class="fgrid"><button class="btn pri" data-act="prod-cortes">Ver cortes</button><button class="btn pri" data-act="prod-pedido">Pedido de materiales</button><button class="btn full" data-act="pdf-cortes" data-v="__prod">PDF de cortes</button></div>`}
   <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="prod-estado" data-id="${g.id}">${ter?"Volver a abrir":"Marcar como terminada"}</button><button class="btn sm" data-act="prod-limpiar">Volver compras a lo sugerido</button><button class="btn sm danger" data-act="prod-borrar" data-id="${g.id}">Eliminar producción</button></div>`}
+/* Elegir qué ítems de una obra van en esta producción */
+function prodItemsHoja(oid){const g=prodGet(),o=obra(oid);if(!o)return;const tot=itemsObraOk(o),sel=new Set(prodIdx(g,oid)),otras=itemsEnOtras(oid,S.prodId),LL=letrasObra(o.items);
+  const grupos={};tot.forEach(i=>{const k=catDe(o.items[i]);(grupos[k]=grupos[k]||[]).push(i)});
+  openSheet(()=>`<div class="sheet-h"><h2>¿Qué va de ${esc(numCot(o))}?</h2></div>
+   <span class="small muted">Marca solo lo que vas a fabricar en esta producción. Lo demás lo puedes meter en otra.</span>
+   <div class="chips"><button class="chip" data-act="pi-todo" data-v="1">Todo</button><button class="chip" data-act="pi-todo" data-v="0">Nada</button>${Object.keys(grupos).length>1?Object.keys(grupos).map(k=>`<button class="chip" data-act="pi-cat" data-v="${esc(k)}">Solo ${esc(catLbl(k).toLowerCase())}</button>`).join(""):""}${Object.keys(otras).length?`<button class="chip" data-act="pi-libres" data-id="${oid}">Lo que falta</button>`:""}</div>
+   ${Object.entries(grupos).map(([k,L])=>`<div class="sec-t">${esc(catLbl(k))}</div><div class="panel ipanel">${L.map(i=>{const it=o.items[i],ot=otras[i];return `<label class="prod-o${ot?" rep":""}"><input type="checkbox" class="sel-chk" name="pi-i" value="${i}" data-cat="${esc(k)}" ${sel.has(i)?"checked":""}><span class="grow"><b>${it.n||i+1}. ${esc(describeItem(it))}</b><br><span class="small muted">${esc(medidaTxt(it))}${medidaTxt(it)?" · ":""}× ${it.cant}${(LL[i]||[]).length&&despiece(it).vidrios.length?" · "+LL[i].join(", "):""}</span>${ot?`<br>${avisoRep("Ya está en "+esc(ot.join(", ")))}`:""}</span></label>`}).join("")}</div>`).join("")}
+   <div class="row"><button class="btn pri grow" data-act="pi-ok" data-id="${oid}">Guardar</button><button class="btn grow" data-act="cerrar">Cancelar</button></div>`)}
 /* Hoja para crear o editar: nombre, obras del taller en producción y cotizaciones de vidrios */
 /* Obras repetidas: si una obra está en otra producción, se avisa (se permite, para comparar) */
-const prodOtras=(oid,gid)=>(S.producciones||[]).filter(x=>x.id!==gid&&(x.obras||[]).includes(oid)).map(x=>prodNombre(x)+(x.estado==="terminada"?" (terminada)":""));
+const prodOtras=(oid,gid,idx)=>{const mine=new Set(idx||(gid&&prodDe(gid)?prodIdx(prodDe(gid),oid):itemsObraOk(obra(oid))));
+  return (S.producciones||[]).filter(x=>x.id!==gid&&(x.obras||[]).includes(oid)&&prodIdx(x,oid).some(i=>mine.has(i))).map(x=>prodNombre(x)+(x.estado==="terminada"?" (terminada)":""))};
+/* Ítems de una obra que ya están en otra producción: índice → nombre de la producción */
+function itemsEnOtras(oid,gid){const M={};(S.producciones||[]).filter(x=>x.id!==gid&&(x.obras||[]).includes(oid)).forEach(x=>prodIdx(x,oid).forEach(i=>{(M[i]=M[i]||[]).push(prodNombre(x))}));return M}
 const avisoRep=t=>`<span class="rep-w">⚠ ${t}</span>`;
 const prodSigNum=()=>Math.max(0,...(S.producciones||[]).map(x=>+x.numero||0))+1;
 function prodHoja(id,pre){const g=id?prodDe(id):null,sel=new Set(pre?pre.obs:g?g.obras||[]:[]),n=g?g.numero:prodSigNum();
@@ -2404,14 +2421,16 @@ function prodHoja(id,pre){const g=id?prodDe(id):null,sel=new Set(pre?pre.obs:g?g
    <div class="row"><button class="btn pri grow" data-act="prod-guardar" data-id="${id||""}">Guardar</button><button class="btn grow" data-act="cerrar">Cancelar</button></div>`)}
 async function prodGuardarHoja(id,ok){const nom=($("#ph-nom")?.value||"").trim(),obs=[...document.querySelectorAll('input[name="ph-o"]:checked')].map(x=>x.value);
   if(!obs.length){toast("Elige al menos una obra");return}
-  const antes=new Set(id?prodDe(id)?.obras||[]:[]),rep=obs.filter(o=>!antes.has(o)&&prodOtras(o,id).length);
+  const antes=new Set(id?prodDe(id)?.obras||[]:[]),rep=obs.filter(o=>!antes.has(o)&&(()=>{const ot=itemsEnOtras(o,id),tot=itemsObraOk(obra(o));return Object.keys(ot).length&&tot.every(i=>ot[i])})());
   if(rep.length&&!ok){const msg=rep.map(o=>`${numCot(obra(o))} ya está en ${prodOtras(o,id).join(", ")}`).join(". ")+". ¿La agregas igual? Quedará marcada como repetida.";
     S.phTmp={id,nom,obs};openSheet(()=>`<div class="sheet-h"><h2>Obra repetida</h2></div><div class="note">${esc(msg)}</div>
      <div class="row"><button class="btn pri grow" data-act="ph-rep-ok">Agregar igual</button><button class="btn grow" data-act="ph-rep-volver">Volver</button></div>`);return}
   return prodGuardarSel(id,nom,obs)}
 async function prodGuardarSel(id,nom,obs){
   const g=id?prodDe(id):null,num=g?g.numero:prodSigNum(),id2=id||uid();
-  const data={...PROD_VACIA(),...(g||{}),numero:num,nombre:nom||"Producción "+num,obras:obs,fecha:g?.fecha||hoy(),estado:g?.estado||"abierta"};
+  const IS={...(g?.itemsSel||{})};Object.keys(IS).forEach(k=>{if(!obs.includes(k))delete IS[k]});
+  obs.filter(o=>!(g?.obras||[]).includes(o)).forEach(oid=>{const ot=itemsEnOtras(oid,id2),tot=itemsObraOk(obra(oid)),lib=tot.filter(i=>!ot[i]);if(Object.keys(ot).length&&lib.length&&lib.length<tot.length)IS[oid]=lib});
+  const data={...PROD_VACIA(),...(g||{}),numero:num,nombre:nom||"Producción "+num,obras:obs,itemsSel:IS,fecha:g?.fecha||hoy(),estado:g?.estado||"abierta"};
   try{await guardar("producciones",id2,data)}catch(e){return}
   prodActivar(id2);closeSheet();toast(g?"Producción actualizada":"Producción guardada");if(!(S.view==="prod"&&S.param===id2))go("prod",id2)}
 /* --- Pedido de materiales: como lo pide el proveedor (referencia, color y cantidad), sin decir para qué se usa --- */
@@ -3159,6 +3178,12 @@ document.addEventListener("click",async ev=>{
     case"ph-rep-ok":{const t=S.phTmp;if(t)await prodGuardarSel(t.id,t.nom,t.obs);break}
     case"ph-rep-volver":{const t=S.phTmp;if(t)prodHoja(t.id,t);break}
     case"prod-ver":if(id&&prodDe(id)){prodActivar(id);go("prod",id)}else go("prod");break;
+    case"prod-items":prodItemsHoja(id);break;
+    case"pi-todo":document.querySelectorAll('input[name="pi-i"]').forEach(x=>x.checked=b.dataset.v==="1");break;
+    case"pi-cat":document.querySelectorAll('input[name="pi-i"]').forEach(x=>x.checked=x.dataset.cat===b.dataset.v);break;
+    case"pi-libres":{const ot=itemsEnOtras(id,S.prodId);document.querySelectorAll('input[name="pi-i"]').forEach(x=>x.checked=!ot[+x.value]);break}
+    case"pi-ok":{const g=prodGet(),o=obra(id),sel=[...document.querySelectorAll('input[name="pi-i"]:checked')].map(x=>+x.value);if(!sel.length){toast("Marca al menos un ítem, o quita la obra");break}
+      g.itemsSel=g.itemsSel||{};if(sel.length===itemsObraOk(o).length)delete g.itemsSel[id];else g.itemsSel[id]=sel;prodSave();closeSheet();render();toast("Listo");break}
     case"prod-quitar-obra":{const P=prodGet();P.obras=(P.obras||[]).filter(x=>x!==id);prodSave();render();break}
     case"prod-estado":{const g=prodDe(id);if(!g)break;g.estado=g.estado==="terminada"?"abierta":"terminada";let n=0;const hab=!!g.descontado&&Object.keys(g.descontado).length;if(g.estado==="terminada")n=prodDescontar(g);else prodDevolver(g);prodSave();render();
       toast(g.estado==="terminada"?(n?"Producción terminada: se descontó de la bodega lo usado":"Producción terminada"):"Producción abierta de nuevo"+(hab?" (se devolvió a la bodega)":""));break}
