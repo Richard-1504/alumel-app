@@ -393,6 +393,7 @@ svg text{pointer-events:none}
 .prod-btn{display:flex;align-items:center;justify-content:center;gap:8px}
 .rep-w{display:inline-block;margin-top:3px;padding:2px 8px;border-radius:6px;background:var(--warn-soft);color:var(--warn);font-size:12px;font-weight:700}
 .prod-o.rep{box-shadow:inset 3px 0 0 var(--warn)}
+.ficha-fig{display:flex;justify-content:center;padding:12px;background:var(--surface-2);border-radius:14px}.ficha-fig svg{width:100%;height:auto;max-height:52vh}
 .let-r{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:.5px solid var(--line)}.let-in{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:55%}
 .let-in input{width:44px;height:36px;text-align:center;font:700 16px var(--f-display);text-transform:uppercase;border:1.5px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--accent);padding:0}
 .pd-r{padding:9px 14px;border-top:.5px solid var(--line)}.pd-r:first-child{border-top:0}.pd-r.cero{opacity:.55}
@@ -457,7 +458,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="1.96.1";
+const APP_VER="1.97.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -1700,6 +1701,21 @@ async function totalManualSet(ctx,v,cat){v=v>0?v:0;const pon=o=>{if(cat){const m
   try{await guardar("obras",o.id,{...o2,calc,total:calc.resumen.total});toast(v?"Valor manual aplicado":"Se quitó el valor manual");render();if(sheetFn)refreshSheet()}catch(e){}}
 async function marcarItems(ctx,fn){if(ctx==="__draft"){fn(S.draft.items);render();return}const o=obra(ctx);if(!o||S.readonly)return;const items=clone(o.items||[]);fn(items);
   const o2={...o,items},calc=calcPreciosIniciales(o2);try{await guardar("obras",o.id,{...o2,calc,total:calc.resumen.total,calcFalta:faltanItems(items).length>0});render()}catch(e){}}
+/* Ficha del ítem: figura grande y resumen de sus cortes */
+function itemFicha(ctx,i){const o=ctx==="__draft"?S.draft:obra(ctx),it=o?.items?.[i];if(!it)return;
+  const dp=despiece(it),q=Math.max(1,+it.cant||1),L=letrasObra(o.items)[i]||[],calc=o.id&&o.calc?o.calc:calcCot(o.items),lin=calc.lineas?.[i];
+  const P={};dp.perfiles.forEach(x=>{const k=x.nombre+"|"+x.largo+"|"+(x.ang||90);(P[k]=P[k]||{...x,cant:0}).cant+=x.cant});
+  const per=Object.values(P).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es",{numeric:true})||b.largo-a.largo);
+  const ed=!S.readonly&&(ctx==="__draft"||!!ctx);
+  openSheet(()=>`<div class="sheet-h"><h2>${it.n?it.n+". ":""}${esc(describeItem(it))}</h2><button class="btn sm" data-act="cerrar">Cerrar</button></div>
+   <div class="small muted">${esc([medidaTxt(it)?medidaTxt(it)+" cm":"",detalleItem(it),"× "+q,L.length&&dp.vidrios.length?"ventana"+(L.length>1?"s ":" ")+L.join(", "):"",it.ubicacion||""].filter(Boolean).join(" · "))}</div>
+   <div class="ficha-fig">${sketch(it)}</div>
+   ${per.length?`<div class="sec-t">Cortes de perfil${q>1?` · para las ${q}`:""}</div><div class="panel ipanel"><div class="tbl-wrap"><table><thead><tr><th>Perfil</th><th class="n">Medida (cm)</th><th class="n">Cant</th></tr></thead><tbody>${per.map(x=>`<tr><td>${esc(x.nombre)}${+x.ang===45?` <span class="small muted">45°</span>`:""}</td><td class="n mono">${cm(x.largo)}</td><td class="n"><b>${x.cant}</b></td></tr>`).join("")}</tbody></table></div></div>`:""}
+   ${dp.vidrios.length?`<div class="sec-t">Vidrios</div><div class="panel ipanel"><div class="tbl-wrap"><table><tbody>${dp.vidrios.map(v=>`<tr><td>${esc(v.nota||"Vidrio")}</td><td class="n mono">${cm(v.ancho)} × ${cm(v.alto)}</td><td class="n"><b>${v.cant}</b></td></tr>`).join("")}</tbody></table></div></div>`:""}
+   ${(dp.tab||[]).length?`<div class="sec-t">Láminas (PVC)</div><div class="small mono">${dp.tab.map(t=>`${t.cant} × ${cm(t.ancho)} × ${cm(t.alto)}${t.nota?" · "+esc(t.nota):""}`).join("<br>")}</div>`:""}
+   ${dp.acc.length?`<div class="sec-t">Accesorios</div><div class="small">${dp.acc.filter(a=>+a[1]>0).map(([n,c])=>`${esc(String(n).replace(/\s*\((m|par|piezas)\)\s*$/,""))}: <b>${nfm(+c)}${/\(m\)\s*$/.test(n)?" m":""}</b>`).join(" · ")}</div>`:""}
+   ${lin&&!it.fuera?`<div class="row sp" style="margin-top:4px"><span class="eyebrow">Valor</span><b class="num" style="font-size:18px">${money(lin.total)}${q>1?` <span class="small muted">(${money(lin.total/q)} c/u)</span>`:""}</b></div>`:""}
+   ${ed?`<div class="row"><button class="btn pri grow" data-act="${ctx==="__draft"?"editar-item":"item-editar"}" data-id="${esc(ctx)}" data-i="${i}">Editar ítem</button><button class="btn grow" data-act="cerrar">Cerrar</button></div>`:""}`)}
 function tablaItems(items,calc,editable,cong,ctx,opts,cat){
   if(!items.length)return `<div class="muted small">Todavía no hay ítems.</div>`;
   const multi=new Set(items.map(catDe)).size>1;let orden=items.map((it,i)=>[it,i]);if(multi)orden.sort((a,b)=>CAT_ORD(catDe(a[0]))-CAT_ORD(catDe(b[0]))||a[1]-b[1]);if(cat)orden=orden.filter(([it])=>catDe(it)===cat);
@@ -1712,7 +1728,7 @@ function tablaItems(items,calc,editable,cong,ctx,opts,cat){
   return `${st&&orden.length>1?`<label class="irow-todos"><input type="checkbox" class="sel-chk" data-act="sel-todos" data-ctx="${esc(ctx)}" data-cat="${cat||""}" ${todosC?"checked":""}> Incluir todos${cat?" (solo "+esc(catLbl(cat).toLowerCase())+")":""}</label>`:""}
   <div class="ilist">${orden.map(([it,i])=>{const k=catDe(it),hd=multi&&!cat&&k!==prevK?`<div class="igrp"><b>${esc(catLbl(k))}</b><span>${items.filter(x=>catDe(x)===k).length} · ${money(sub(k))}</span></div>`:"";prevK=k;return hd+`<div class="irow${it.fuera?" sel-off":""}"${acc?` data-sw="1"`:""}>
     ${acc?`<div class="irow-acts"><button class="sw-ed" data-act="${dr?"editar-item":"item-editar"}" data-id="${esc(ctx||"")}" data-i="${i}">Editar</button><button class="sw-del" data-act="${dr?"draft-del-item":"item-eliminar"}" data-id="${esc(ctx||"")}" data-i="${i}">Eliminar</button></div>`:""}
-    <div class="irow-c"${dr&&acc?` data-act="editar-item" data-i="${i}"`:""}>
+    <div class="irow-c"${it.tipo==="otro"?(dr&&acc?` data-act="editar-item" data-i="${i}"`:""):` data-act="ver-item" data-id="${esc(ctx||"__draft")}" data-i="${i}"`}>
       ${st?`<input type="checkbox" class="sel-chk" data-act="sel-item" data-ctx="${esc(ctx)}" data-i="${i}" ${it.fuera?"":"checked"} aria-label="Incluir ítem ${i+1} en la cotización">`:""}
       ${miniatura(it)?`<div class="it-thumb" role="img" aria-label="${esc(medidaLbl(it,true))}">${miniatura(it)}</div>`:""}
       <div class="irow-m"><div class="irow-t">${it.n?`<span class="vchip-n" style="margin-right:4px">${it.n}</span>`:""}${esc(describeItem(it))}</div>
@@ -3274,6 +3290,7 @@ document.addEventListener("click",async ev=>{
     case"nuevo-item":itemSheet(null);break;
     case"nuevo-otro":S.itemTmp={tipo:"otro",desc:"",cant:1,precioManual:0};S.itemIdx=null;openSheet(()=>itemSheetHtml());break;
     case"editar-item":itemSheet(+b.dataset.i);break;
+    case"ver-item":itemFicha(id||"__draft",+b.dataset.i);break;
     case"it-tipo":{const t=b.dataset.v;S.itemTmp.tipo=t;S.itemTmp.instalacion=instDe(t);if(TIPOS[t].serie&&!S.itemTmp.naves){S.itemTmp.naves=2;S.itemTmp.dist="FI";S.itemTmp.rod="nylon"}if(t==="pasamanos"){S.itemTmp.alto=850;const tv=S.cfg.vidrios.find(v=>/templ/i.test(v.nombre));if(tv)S.itemTmp.vidrio=tv.id}
       if(t==="division"){S.itemTmp.hojas=2;S.itemTmp.alto=1900;if(S.itemTmp.ancho>1600)S.itemTmp.ancho=1200;const tv=S.cfg.vidrios.find(v=>/templ/i.test(v.nombre));if(tv)S.itemTmp.vidrio=tv.id}
       if(TIPOS[t].puerta){const d=S.itemTmp;d.tab1=d.tab1||"f06";d.nave=d.nave||"t87";d.tab15=d.tab15||"t166";d.orient=d.orient||"H";if(d.mediaLam==null)d.mediaLam=true;
