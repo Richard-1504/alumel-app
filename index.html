@@ -459,7 +459,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="1.97.1";
+const APP_VER="1.98.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2407,7 +2407,7 @@ function vProdGrupo(g){const ids=prodIds(),D=ids.length?prodDatos():null,ter=g.e
   <div class="stats"><div class="stat"><div class="eyebrow">Barras juntas</div><div class="v">${D.juntas}</div></div>
    <div class="stat"><div class="eyebrow">Por separado</div><div class="v">${D.sep}</div></div></div>
   ${D.sep>D.juntas?`<div class="note ok">Juntando estas obras te ahorras <b>${D.sep-D.juntas} barra${D.sep-D.juntas===1?"":"s"}</b>.</div>`:""}
-  <div class="fgrid"><button class="btn pri" data-act="prod-cortes">Ver cortes</button><button class="btn pri" data-act="prod-pedido">Pedido de materiales</button><button class="btn full" data-act="pdf-cortes" data-v="__prod">PDF de cortes</button></div>`}
+  <div class="fgrid"><button class="btn pri" data-act="prod-cortes">Ver cortes</button><button class="btn pri" data-act="prod-pedido">Pedido de materiales</button><button class="btn" data-act="pdf-cortes" data-v="__prod">PDF de cortes</button><button class="btn" data-act="prod-planos">PDF de planos</button></div>`}
   <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="prod-estado" data-id="${g.id}">${ter?"Volver a abrir":"Marcar como terminada"}</button><button class="btn sm" data-act="prod-limpiar">Volver compras a lo sugerido</button><button class="btn sm danger" data-act="prod-borrar" data-id="${g.id}">Eliminar producción</button></div>`}
 /* Elegir qué ítems de una obra van en esta producción */
 function prodItemsHoja(oid){const g=prodGet(),o=obra(oid);if(!o)return;const tot=itemsObraOk(o),sel=new Set(prodIdx(g,oid)),otras=itemsEnOtras(oid,S.prodId),LL=letrasObra(o.items);
@@ -3075,24 +3075,30 @@ function planoProps(it){const t=TIPOS[it.tipo]||{},P=[];P.push(["Línea",t.corto
   if(t.serie){const ch=chapaVenDe(it);P.push(["Chapa",ch?ch.nombre:"sin chapa"]);P.push(["Rodamiento",it.rod==="abb"?"ABB":"nylon"])}else if(t.puerta||it.tipo==="pesp"){const ch=chapaDe(it);P.push(["Chapa",ch?ch.nombre:"sin chapa"])}
   const dp=despiece({...it,cant:1});if(dp.vidrios?.length&&it.vidrio&&!esMel(it))P.push(["Vidrio",vidrioDe(it.vidrio).nombre]);return P}
 const sentidoTxt=it=>TIPOS[it.tipo]?.serie?((describeItem(it).match(/\(([^)]*)\)/)||[,""])[1]||layout(it).map(x=>x==="F"?"fija":"corrediza").join(" + ")):"";
-async function pdfPlanos(doc,o,items){const L=(items||[]).map((it,i)=>[it,i]).filter(([it])=>!it.fuera&&it.tipo!=="otro").sort(([a],[b])=>(a.n||0)-(b.n||0));if(!L.length)return;
+async function pdfPlanos(doc,o,items,op={}){const L=(items||[]).map((it,i)=>[it,i]).filter(([it])=>!it.fuera&&it.tipo!=="otro").sort(([a],[b])=>(a.n||0)-(b.n||0));if(!L.length)return;
   const imgs=await Promise.all(L.map(([it])=>svgPng(sketch({...it,cant:1}).replace(/font-size="11"/g,'font-size="15" font-weight="600"'),420))),IMG=new Map(L.map(([it,i],k)=>[i,imgs[k]]));
   const G={};L.forEach(x=>{const k=catDe(x[0]);(G[k]=G[k]||[]).push(x)});const grupos=Object.entries(G).sort((a,b)=>CAT_ORD(a[0])-CAT_ORD(b[0]));
-  doc.addPage();pdfHeader(doc,"PLANOS",numCot(o)+" · "+tituloObra(o));let y=38;const CW=58,GAP=4,IH=34,LH=3.6;let nn=0;
+  const LL=op.prod?null:letrasObra(items);
+  if(!op.nuevo)doc.addPage();pdfHeader(doc,"PLANOS",op.titulo||numCot(o)+" · "+tituloObra(o));let y=38;const CW=58,GAP=4,IH=34,LH=3.6;let nn=0;
   for(const [k,X] of grupos){const PR=X.map(([it])=>planoProps(it)),claves=[...new Set(PR.flat().map(p=>p[0]))];
     /* En el encabezado va el valor más común de cada característica; en cada ítem solo lo que es distinto */
     const com=claves.map(c=>{const V=PR.map(P=>P.find(p=>p[0]===c)).filter(Boolean).map(p=>p[1]),cnt={};V.forEach(v=>cnt[v]=(cnt[v]||0)+1);const [v,nv]=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];return nv*2>=V.length||c==="Vidrio"?[c,v]:null}).filter(Boolean);
     const hdr=doc.splitTextToSize(com.map(([c,v])=>c==="Línea"||c==="Color"?v:c+": "+v).join("  ·  "),186);if(y+12+hdr.length*4+IH>285){doc.addPage();y=20}
     doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(154,100,48);doc.text(catLbl(k).toUpperCase()+" · "+X.reduce((a,[it])=>a+(+it.cant||1),0)+" und",14,y);doc.setTextColor(31,26,23);
     doc.setFont("helvetica","normal");doc.setFontSize(8.5);if(hdr.length&&hdr[0]){doc.text(hdr,14,y+4.5);y+=4.5+hdr.length*4}else y+=4;y+=2;
-    for(let r=0;r<X.length;r+=3){const fila=X.slice(r,r+3),lins=fila.map(([it],q)=>{const P=PR[r+q].filter(p=>!com.some(c=>c[0]===p[0]&&c[1]===p[1]));const Ls=[];P.forEach(([c,v])=>Ls.push(c==="Línea"||c==="Color"?v:c+": "+v));if(it.ubicacion)Ls.push(it.ubicacion);return Ls});
+    for(let r=0;r<X.length;r+=3){const fila=X.slice(r,r+3),lins=fila.map(([it],q)=>{const P=PR[r+q].filter(p=>!com.some(c=>c[0]===p[0]&&c[1]===p[1]));const Ls=[];P.forEach(([c,v])=>Ls.push(c==="Línea"||c==="Color"?v:c+": "+v));if(it.ubicacion)Ls.push(it.ubicacion);const lt=it._let||(LL?LL[items.indexOf(it)]:null);if(lt&&lt.length&&despiece(it).vidrios.length)Ls.unshift("Vent. "+lt.join(", "));return Ls});
       const nl=Math.max(...lins.map(l=>l.length)),hh=IH+6+(nl?nl*LH+2:0);if(y+hh>288){doc.addPage();y=20}
       fila.forEach(([it,i],q)=>{const x=14+q*(CW+GAP),n=it.n||++nn;doc.setDrawColor(222,226,230);doc.roundedRect(x,y,CW,hh,1.5,1.5,"S");
-        doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text(`${n}.`,x+2,y+4);doc.text("× "+(it.cant||1),x+CW-2,y+4,{align:"right"});
+        doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text(`${it._o&&obra(it._o)?numCorto(obra(it._o))+"·":""}${n}.`,x+2,y+4);doc.text("× "+(it.cant||1),x+CW-2,y+4,{align:"right"});
         const im=IMG.get(i);if(im){const rr=im.h/im.w;let w=CW-6,h=w*rr;if(h>IH-2){h=IH-2;w=h/rr}try{doc.addImage(im.url,"PNG",x+(CW-w)/2,y+6,w,h)}catch(e){}}
         doc.setFont("helvetica","normal");doc.setFontSize(7.5);let yy=y+IH+6;lins[q].forEach(l=>{doc.text(doc.splitTextToSize(l,CW-4)[0],x+2,yy);yy+=LH})});
       y+=hh+GAP}
     y+=3}}
+/* Planos de una producción (todas sus obras juntas, o solo una categoría) */
+async function pdfPlanosProd(cat){if(!window.jspdf){toast("No cargó el generador de PDF. Revisa la conexión.");return}
+  const ids=prodIds(),its=prodObra().items.filter(it=>!cat||catDe(it)===cat);if(!its.length){toast("No hay ítems para los planos");return}
+  const doc=pdfBase(),tt=prodNombre()+" · "+ids.map(id=>numCot(obra(id))).join(", ")+(cat?" · "+catLbl(cat):"");
+  await pdfPlanos(doc,{},its,{nuevo:1,prod:1,titulo:tt});guardarArchivo("Planos_"+prodNombre().replace(/\s+/g,"_")+(cat?"_"+catLbl(cat).replace(/\s+/g,"_"):"")+".pdf",doc)}
 async function pdfCot(o){if(!window.jspdf){toast("No cargó el generador de PDF. Revisa la conexión.");return}
   const doc=pdfBase(),c=clienteDe(o),calc=calcDe(o),R=calc.resumen;pdfHeader(doc,"COTIZACIÓN",numCot(o)+" · "+fechaCorta(o.fecha));
   let y=40;doc.setFontSize(10);if(c?.nombre){doc.setFont("helvetica","bold");doc.text("Cliente:",16,y);doc.setFont("helvetica","normal");doc.text(c.nombre+(c.nit?"  ·  "+c.nit:""),36,y);y+=6}
@@ -3200,6 +3206,10 @@ document.addEventListener("click",async ev=>{
     case"ph-rep-volver":{const t=S.phTmp;if(t)prodHoja(t.id,t);break}
     case"prod-ver":if(id&&prodDe(id)){prodActivar(id);go("prod",id)}else go("prod");break;
     case"prod-items":prodItemsHoja(id);break;
+    case"prod-planos":{const its=prodObra().items.filter(it=>it.tipo!=="otro"),K=[...new Set(its.map(catDe))].sort((a,b)=>CAT_ORD(a)-CAT_ORD(b));if(K.length<2){await pdfPlanosProd(null);break}
+      openSheet(()=>`<div class="sheet-h"><h2>Planos de ${esc(prodNombre())}</h2></div><span class="small muted">¿De qué quieres los planos?</span>
+       <div class="stack" style="gap:8px">${K.map(k=>`<button class="btn block" data-act="prod-planos-k" data-v="${esc(k)}">${esc(catLbl(k))} · ${its.filter(it=>catDe(it)===k).reduce((a,it)=>a+(+it.cant||1),0)} und</button>`).join("")}<button class="btn pri block" data-act="prod-planos-k" data-v="">Todo</button></div>`);break}
+    case"prod-planos-k":closeSheet();await pdfPlanosProd(b.dataset.v||null);break;
     case"pi-todo":document.querySelectorAll('input[name="pi-i"]').forEach(x=>x.checked=b.dataset.v==="1");break;
     case"pi-cat":document.querySelectorAll('input[name="pi-i"]').forEach(x=>x.checked=x.dataset.cat===b.dataset.v);break;
     case"pi-libres":{const ot=itemsEnOtras(id,S.prodId);document.querySelectorAll('input[name="pi-i"]').forEach(x=>x.checked=!ot[+x.value]);break}
