@@ -459,7 +459,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="1.98.0";
+const APP_VER="1.98.1";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -1398,7 +1398,7 @@ const letraN=n=>{let s="";n++;while(n>0){const r=(n-1)%26;s=String.fromCharCode(
 function letrasObra(items){let k=0;return (items||[]).map(it=>{if(it.tipo==="otro")return [];const q=Math.max(1,Math.round(+it.cant||1)),L=[];for(let u=0;u<q;u++){L.push(String(it.letras?.[u]||"").trim().toUpperCase()||letraN(k));k++}return L})}
 function sumarDespiece(items){
   const per={},vid={},acc={},pvc={},melC={};let esc=0;const LL=letrasObra(items);
-  for(const [ix,it] of items.entries()){if(it.fuera)continue;const pre=it._o&&obra(it._o)?numCorto(obra(it._o))+"·":"",lets=it._let||LL[ix]||[],lbI=pre+(lets.length?lets.join(","):(it.n||ix+1)),qU=Math.max(1,lets.length),dp=despiece(it),color=it.color||"",vn=it.tipo==="division"?vidrioDivTxt():vidrioDe(it.vidrio).nombre;
+  for(const [ix,it] of items.entries()){if(it.fuera)continue;const pre=it._o&&!it._letP&&obra(it._o)?numCorto(obra(it._o))+"·":"",lets=it._let||LL[ix]||[],lbI=pre+(lets.length?lets.join(","):(it.n||ix+1)),qU=Math.max(1,lets.length),dp=despiece(it),color=it.color||"",vn=it.tipo==="division"?vidrioDivTxt():vidrioDe(it.vidrio).nombre;
     for(const p of dp.perfiles){const sis=p.sis||TIPOS[it.tipo].corto,sc=p.pool==="cielo"||p.ref==="a15"||(p.extra&&extraDe(p.ref)?.crudo)?"":color,key=sis+"|"+p.nombre+"|"+sc;(per[key]=per[key]||{sistema:sis,nombre:p.nombre,color:sc,cortes:{},ang:{}});per[key].cortes[p.largo]=(per[key].cortes[p.largo]||0)+p.cant;if(p.ang)per[key].ang[p.largo]=p.ang;if(it._o){const og=(per[key].org=per[key].org||{})[p.largo]=per[key].org[p.largo]||{};og[it._o]=(og[it._o]||0)+p.cant;(per[key].obras=per[key].obras||new Set()).add(it._o)}}
     for(const v of dp.vidrios){const key=vn+"|"+v.ancho+"|"+v.alto+"|"+v.nota;(vid[key]=vid[key]||{vidrio:vn,ancho:v.ancho,alto:v.alto,nota:v.nota,cant:0,org:{}});vid[key].cant+=v.cant;const pu=v.cant/qU;if(lets.length&&Number.isInteger(pu))lets.forEach(l=>{vid[key].org[pre+l]=(vid[key].org[pre+l]||0)+pu});else vid[key].org[lbI]=(vid[key].org[lbI]||0)+v.cant}
     for(const [arr,g] of [[dp.mel||[],"mel"],[dp.fon||[],"fon"]])for(const t of arr){const gg=g==="mel"?"mel|"+(t.color||"Blanco"):g,key=gg+"|"+t.pieza+"|"+t.ancho+"|"+t.alto;(melC[key]=melC[key]||{g:gg,pieza:t.pieza,ancho:t.ancho,alto:t.alto,cant:0});melC[key].cant+=t.cant}
@@ -2308,15 +2308,16 @@ function vCortes(){
 }
 
 /* Lista de ventanas con su letra; se puede cambiar */
-function letrasPanel(sel){const obs=sel==="__prod"?prodIds().map(obra):[objSel(sel)].filter(Boolean);if(!obs.length)return "";
-  const filas=obs.map(o=>{const its=o.items||[],LL=letrasObra(its),oid=sel==="__draft"?"__draft":o.id;
-    const rows=its.map((it,i)=>{if(it.tipo==="otro"||it.fuera||!despiece(it).vidrios.length)return "";
+function letrasPanel(sel){const obs=sel==="__prod"?prodIds().map(obra):[objSel(sel)].filter(Boolean);if(!obs.length)return "";const PL=sel==="__prod"?prodLetras():null;
+  const filas=obs.map(o=>{const its=o.items||[],LL=PL?its.map((x,i)=>PL[o.id]?.[i]||null):letrasObra(its),oid=sel==="__prod"?"__prodL:"+o.id:sel==="__draft"?"__draft":o.id;
+    const rows=its.map((it,i)=>{if(it.tipo==="otro"||it.fuera||!LL[i]||!despiece(it).vidrios.length)return "";
       return `<div class="let-r"><span class="grow"><b>${esc(describeItem(it))}</b><br><span class="small muted">Ítem ${it.n||i+1} · ${esc(medidaTxt(it))}${it.cant>1?" · "+it.cant+" ventanas":""}</span></span>
        <span class="let-in">${LL[i].map((l,u)=>`<input aria-label="Letra ventana ${u+1} del ítem ${it.n||i+1}" data-let="${esc(oid)}|${i}|${u}" value="${esc(l)}" maxlength="4" autocapitalize="characters">`).join("")}</span></div>`}).join("");
     return rows?(obs.length>1?`<div class="small" style="font-weight:700;margin-top:8px">${esc(numCot(o))} · ${esc(tituloObra(o))}</div>`:"")+rows:""}).join("");
   if(!filas)return "";
-  return `<div class="panel"><h2>Letras de las ventanas</h2><span class="small muted">Cada ventana armada lleva su letra y cada vidrio dice a cuál va. Si en el taller les pusieron otra, cámbiala aquí.</span>${filas}</div>`}
+  return `<div class="panel"><h2>Letras de las ventanas</h2><span class="small muted">${sel==="__prod"?"En esta producción las letras van seguidas para todas las obras, sin repetirse. Salen igual en los vidrios y en el PDF de planos. Si quieres otra, cámbiala aquí (solo para esta producción).":"Cada ventana armada lleva su letra y cada vidrio dice a cuál va. Si en el taller les pusieron otra, cámbiala aquí."}</span>${filas}</div>`}
 async function letraSet(oid,i,u,v){v=String(v||"").trim().toUpperCase();
+  if(oid.startsWith("__prodL:")){const g=prodGet(),o=oid.slice(8),k=o+"|"+i+"|"+u;g.letras=g.letras||{};delete g.letras[k];const auto=prodLetras(g)[o]?.[i]?.[u];if(v&&v!==auto)g.letras[k]=v;prodSave();render();return}
   const o=oid==="__draft"?S.draft:obra(oid);if(!o)return;const it=o.items[i];if(!it)return;const L=letrasObra(o.items)[i],auto=(()=>{const c={...it,letras:[]};return letrasObra(o.items.map((x,j)=>j===i?c:x))[i][u]})();
   const ls=[...(it.letras||[])];while(ls.length<L.length)ls.push("");ls[u]=v===auto?"":v;const nuevo={...it,letras:ls.some(Boolean)?ls:undefined};if(!nuevo.letras)delete nuevo.letras;
   if(oid==="__draft"){o.items[i]=nuevo;render();return}
@@ -2372,7 +2373,11 @@ function orgTxt(org,pdf){return Object.entries(org).map(([id,n])=>{const o=obra(
 /* Qué ítems de cada obra entran en la producción (sin elegir = todos) */
 const itemsObraOk=o=>(o?.items||[]).map((it,i)=>i).filter(i=>!o.items[i].fuera&&o.items[i].tipo!=="otro");
 function prodIdx(g,oid){const o=obra(oid),todos=itemsObraOk(o),sel=g?.itemsSel?.[oid];return Array.isArray(sel)?todos.filter(i=>sel.includes(i)):todos}
-function prodObra(){const ids=prodIds(),g=prodGet(),items=[];ids.forEach(id=>{const its=obra(id).items||[],LL=letrasObra(its),ok=new Set(prodIdx(g,id));its.forEach((it,i)=>{if(!it.fuera&&ok.has(i))items.push({...it,_o:id,_let:LL[i]})})});
+/* En una producción las letras van seguidas para todas sus obras (A, B, C… sin repetir), solo para lo que lleva vidrio */
+function prodLetras(g=prodGet()){const M={};let k=0;prodIds().forEach(id=>{const its=obra(id).items||[],ok=new Set(prodIdx(g,id));M[id]={};
+  its.forEach((it,i)=>{if(it.fuera||!ok.has(i)||it.tipo==="otro"||!despiece(it).vidrios.length)return;const q=Math.max(1,Math.round(+it.cant||1)),L=[];
+    for(let u=0;u<q;u++){L.push(String(g.letras?.[id+"|"+i+"|"+u]||"").trim().toUpperCase()||letraN(k));k++}M[id][i]=L})});return M}
+function prodObra(){const ids=prodIds(),g=prodGet(),PL=prodLetras(g),items=[];ids.forEach(id=>{const its=obra(id).items||[],ok=new Set(prodIdx(g,id));its.forEach((it,i)=>{if(!it.fuera&&ok.has(i))items.push({...it,_o:id,_let:PL[id]?.[i]||[],_letP:1})})});
   return {id:"__prod",items,_titulo:prodNombre()+": "+ids.map(id=>numCot(obra(id))).join(", ")}}
 function prodDatos(){const P=prodGet(),ids=prodIds(),res=despieceSel("__prod",prodObra().items);
   const per=res.per.map(p=>{const key=perKey(p),n=barras(p.cortes,kerfDe(p)).length,q=false,m=+P.mas[key]||0;return {p,key,n,q,m,compra:Math.max(0,n+m)}});
@@ -3075,7 +3080,7 @@ function planoProps(it){const t=TIPOS[it.tipo]||{},P=[];P.push(["Línea",t.corto
   if(t.serie){const ch=chapaVenDe(it);P.push(["Chapa",ch?ch.nombre:"sin chapa"]);P.push(["Rodamiento",it.rod==="abb"?"ABB":"nylon"])}else if(t.puerta||it.tipo==="pesp"){const ch=chapaDe(it);P.push(["Chapa",ch?ch.nombre:"sin chapa"])}
   const dp=despiece({...it,cant:1});if(dp.vidrios?.length&&it.vidrio&&!esMel(it))P.push(["Vidrio",vidrioDe(it.vidrio).nombre]);return P}
 const sentidoTxt=it=>TIPOS[it.tipo]?.serie?((describeItem(it).match(/\(([^)]*)\)/)||[,""])[1]||layout(it).map(x=>x==="F"?"fija":"corrediza").join(" + ")):"";
-async function pdfPlanos(doc,o,items,op={}){const L=(items||[]).map((it,i)=>[it,i]).filter(([it])=>!it.fuera&&it.tipo!=="otro").sort(([a],[b])=>(a.n||0)-(b.n||0));if(!L.length)return;
+async function pdfPlanos(doc,o,items,op={}){const L=(items||[]).map((it,i)=>[it,i]).filter(([it])=>!it.fuera&&it.tipo!=="otro").sort(([a,ia],[b,ib])=>op.prod?ia-ib:(a.n||0)-(b.n||0));if(!L.length)return;
   const imgs=await Promise.all(L.map(([it])=>svgPng(sketch({...it,cant:1}).replace(/font-size="11"/g,'font-size="15" font-weight="600"'),420))),IMG=new Map(L.map(([it,i],k)=>[i,imgs[k]]));
   const G={};L.forEach(x=>{const k=catDe(x[0]);(G[k]=G[k]||[]).push(x)});const grupos=Object.entries(G).sort((a,b)=>CAT_ORD(a[0])-CAT_ORD(b[0]));
   const LL=op.prod?null:letrasObra(items);
@@ -3086,12 +3091,15 @@ async function pdfPlanos(doc,o,items,op={}){const L=(items||[]).map((it,i)=>[it,
     const hdr=doc.splitTextToSize(com.map(([c,v])=>c==="Línea"||c==="Color"?v:c+": "+v).join("  ·  "),186);if(y+12+hdr.length*4+IH>285){doc.addPage();y=20}
     doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(154,100,48);doc.text(catLbl(k).toUpperCase()+" · "+X.reduce((a,[it])=>a+(+it.cant||1),0)+" und",14,y);doc.setTextColor(31,26,23);
     doc.setFont("helvetica","normal");doc.setFontSize(8.5);if(hdr.length&&hdr[0]){doc.text(hdr,14,y+4.5);y+=4.5+hdr.length*4}else y+=4;y+=2;
-    for(let r=0;r<X.length;r+=3){const fila=X.slice(r,r+3),lins=fila.map(([it],q)=>{const P=PR[r+q].filter(p=>!com.some(c=>c[0]===p[0]&&c[1]===p[1]));const Ls=[];P.forEach(([c,v])=>Ls.push(c==="Línea"||c==="Color"?v:c+": "+v));if(it.ubicacion)Ls.push(it.ubicacion);const lt=it._let||(LL?LL[items.indexOf(it)]:null);if(lt&&lt.length&&despiece(it).vidrios.length)Ls.unshift("Vent. "+lt.join(", "));return Ls});
-      const nl=Math.max(...lins.map(l=>l.length)),hh=IH+6+(nl?nl*LH+2:0);if(y+hh>288){doc.addPage();y=20}
+    for(let r=0;r<X.length;r+=3){const fila=X.slice(r,r+3),lins=fila.map(([it],q)=>{const P=PR[r+q].filter(p=>!com.some(c=>c[0]===p[0]&&c[1]===p[1]));const Ls=[];P.forEach(([c,v])=>Ls.push(c==="Línea"||c==="Color"?v:c+": "+v));if(it.ubicacion)Ls.push(it.ubicacion);return Ls});
+      const letrasDe=it=>{const lt=it._let||(LL?LL[items.indexOf(it)]:null);return lt&&lt.length&&despiece(it).vidrios.length?lt:null};
+      const nl=Math.max(...lins.map(l=>l.length)),hh=IH+9+(nl?nl*LH+2:0);if(y+hh>288){doc.addPage();y=20}
       fila.forEach(([it,i],q)=>{const x=14+q*(CW+GAP),n=it.n||++nn;doc.setDrawColor(222,226,230);doc.roundedRect(x,y,CW,hh,1.5,1.5,"S");
         doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text(`${it._o&&obra(it._o)?numCorto(obra(it._o))+"·":""}${n}.`,x+2,y+4);doc.text("× "+(it.cant||1),x+CW-2,y+4,{align:"right"});
-        const im=IMG.get(i);if(im){const rr=im.h/im.w;let w=CW-6,h=w*rr;if(h>IH-2){h=IH-2;w=h/rr}try{doc.addImage(im.url,"PNG",x+(CW-w)/2,y+6,w,h)}catch(e){}}
-        doc.setFont("helvetica","normal");doc.setFontSize(7.5);let yy=y+IH+6;lins[q].forEach(l=>{doc.text(doc.splitTextToSize(l,CW-4)[0],x+2,yy);yy+=LH})});
+        {const lt=letrasDe(it);if(lt){const t=lt.length>4?lt[0]+"–"+lt[lt.length-1]:lt.join(" ");let fs=15;doc.setFont("helvetica","bold");doc.setFontSize(fs);while(fs>9&&doc.getTextWidth(t)>CW-30){fs-=1;doc.setFontSize(fs)}
+          const tw=doc.getTextWidth(t);doc.setFillColor(154,100,48);doc.roundedRect(x+CW/2-tw/2-2.5,y+0.6,tw+5,fs*0.42+1.6,1.2,1.2,"F");doc.setTextColor(255,255,255);doc.text(t,x+CW/2,y+0.6+fs*0.36+0.4,{align:"center"});doc.setTextColor(31,26,23);doc.setFontSize(8.5)}}
+        const im=IMG.get(i);if(im){const rr=im.h/im.w;let w=CW-6,h=w*rr;if(h>IH-2){h=IH-2;w=h/rr}try{doc.addImage(im.url,"PNG",x+(CW-w)/2,y+9,w,h)}catch(e){}}
+        doc.setFont("helvetica","normal");doc.setFontSize(7.5);let yy=y+IH+9;lins[q].forEach(l=>{doc.text(doc.splitTextToSize(l,CW-4)[0],x+2,yy);yy+=LH})});
       y+=hh+GAP}
     y+=3}}
 /* Planos de una producción (todas sus obras juntas, o solo una categoría) */
