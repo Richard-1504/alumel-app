@@ -459,7 +459,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="1.98.1";
+const APP_VER="1.98.2";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -1395,10 +1395,12 @@ function ordenTope(bars){const seq=bars.flatMap(b=>b.cuts),g=[];for(const l of s
 /* Letras de las ventanas: cada ventana armada lleva una letra (A, B, C…), en el orden de la cotización.
    Se pueden cambiar a mano (it.letras) por si en el taller les pusieron otra. */
 const letraN=n=>{let s="";n++;while(n>0){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s};
-function letrasObra(items){let k=0;return (items||[]).map(it=>{if(it.tipo==="otro")return [];const q=Math.max(1,Math.round(+it.cant||1)),L=[];for(let u=0;u<q;u++){L.push(String(it.letras?.[u]||"").trim().toUpperCase()||letraN(k));k++}return L})}
+/* Solo las ventanas llevan letra (puertas, divisiones y demás se nombran por su número) */
+const esVentana=it=>!!it&&(catDe(it)==="ventanas"||(it.tipo==="pesp"&&claseEsp(it)==="Ventana"));
+function letrasObra(items){let k=0;return (items||[]).map(it=>{if(it.tipo==="otro"||!esVentana(it))return [];const q=Math.max(1,Math.round(+it.cant||1)),L=[];for(let u=0;u<q;u++){L.push(String(it.letras?.[u]||"").trim().toUpperCase()||letraN(k));k++}return L})}
 function sumarDespiece(items){
   const per={},vid={},acc={},pvc={},melC={};let esc=0;const LL=letrasObra(items);
-  for(const [ix,it] of items.entries()){if(it.fuera)continue;const pre=it._o&&!it._letP&&obra(it._o)?numCorto(obra(it._o))+"·":"",lets=it._let||LL[ix]||[],lbI=pre+(lets.length?lets.join(","):(it.n||ix+1)),qU=Math.max(1,lets.length),dp=despiece(it),color=it.color||"",vn=it.tipo==="division"?vidrioDivTxt():vidrioDe(it.vidrio).nombre;
+  for(const [ix,it] of items.entries()){if(it.fuera)continue;const lets=it._let||LL[ix]||[],pre=it._o&&obra(it._o)&&(!it._letP||!lets.length)?numCorto(obra(it._o))+"·":"",lbI=pre+(lets.length?lets.join(","):(it.n||ix+1)),qU=Math.max(1,lets.length),dp=despiece(it),color=it.color||"",vn=it.tipo==="division"?vidrioDivTxt():vidrioDe(it.vidrio).nombre;
     for(const p of dp.perfiles){const sis=p.sis||TIPOS[it.tipo].corto,sc=p.pool==="cielo"||p.ref==="a15"||(p.extra&&extraDe(p.ref)?.crudo)?"":color,key=sis+"|"+p.nombre+"|"+sc;(per[key]=per[key]||{sistema:sis,nombre:p.nombre,color:sc,cortes:{},ang:{}});per[key].cortes[p.largo]=(per[key].cortes[p.largo]||0)+p.cant;if(p.ang)per[key].ang[p.largo]=p.ang;if(it._o){const og=(per[key].org=per[key].org||{})[p.largo]=per[key].org[p.largo]||{};og[it._o]=(og[it._o]||0)+p.cant;(per[key].obras=per[key].obras||new Set()).add(it._o)}}
     for(const v of dp.vidrios){const key=vn+"|"+v.ancho+"|"+v.alto+"|"+v.nota;(vid[key]=vid[key]||{vidrio:vn,ancho:v.ancho,alto:v.alto,nota:v.nota,cant:0,org:{}});vid[key].cant+=v.cant;const pu=v.cant/qU;if(lets.length&&Number.isInteger(pu))lets.forEach(l=>{vid[key].org[pre+l]=(vid[key].org[pre+l]||0)+pu});else vid[key].org[lbI]=(vid[key].org[lbI]||0)+v.cant}
     for(const [arr,g] of [[dp.mel||[],"mel"],[dp.fon||[],"fon"]])for(const t of arr){const gg=g==="mel"?"mel|"+(t.color||"Blanco"):g,key=gg+"|"+t.pieza+"|"+t.ancho+"|"+t.alto;(melC[key]=melC[key]||{g:gg,pieza:t.pieza,ancho:t.ancho,alto:t.alto,cant:0});melC[key].cant+=t.cant}
@@ -2310,7 +2312,7 @@ function vCortes(){
 /* Lista de ventanas con su letra; se puede cambiar */
 function letrasPanel(sel){const obs=sel==="__prod"?prodIds().map(obra):[objSel(sel)].filter(Boolean);if(!obs.length)return "";const PL=sel==="__prod"?prodLetras():null;
   const filas=obs.map(o=>{const its=o.items||[],LL=PL?its.map((x,i)=>PL[o.id]?.[i]||null):letrasObra(its),oid=sel==="__prod"?"__prodL:"+o.id:sel==="__draft"?"__draft":o.id;
-    const rows=its.map((it,i)=>{if(it.tipo==="otro"||it.fuera||!LL[i]||!despiece(it).vidrios.length)return "";
+    const rows=its.map((it,i)=>{if(it.tipo==="otro"||it.fuera||!LL[i]||!LL[i].length||!despiece(it).vidrios.length)return "";
       return `<div class="let-r"><span class="grow"><b>${esc(describeItem(it))}</b><br><span class="small muted">Ítem ${it.n||i+1} · ${esc(medidaTxt(it))}${it.cant>1?" · "+it.cant+" ventanas":""}</span></span>
        <span class="let-in">${LL[i].map((l,u)=>`<input aria-label="Letra ventana ${u+1} del ítem ${it.n||i+1}" data-let="${esc(oid)}|${i}|${u}" value="${esc(l)}" maxlength="4" autocapitalize="characters">`).join("")}</span></div>`}).join("");
     return rows?(obs.length>1?`<div class="small" style="font-weight:700;margin-top:8px">${esc(numCot(o))} · ${esc(tituloObra(o))}</div>`:"")+rows:""}).join("");
@@ -2375,7 +2377,7 @@ const itemsObraOk=o=>(o?.items||[]).map((it,i)=>i).filter(i=>!o.items[i].fuera&&
 function prodIdx(g,oid){const o=obra(oid),todos=itemsObraOk(o),sel=g?.itemsSel?.[oid];return Array.isArray(sel)?todos.filter(i=>sel.includes(i)):todos}
 /* En una producción las letras van seguidas para todas sus obras (A, B, C… sin repetir), solo para lo que lleva vidrio */
 function prodLetras(g=prodGet()){const M={};let k=0;prodIds().forEach(id=>{const its=obra(id).items||[],ok=new Set(prodIdx(g,id));M[id]={};
-  its.forEach((it,i)=>{if(it.fuera||!ok.has(i)||it.tipo==="otro"||!despiece(it).vidrios.length)return;const q=Math.max(1,Math.round(+it.cant||1)),L=[];
+  its.forEach((it,i)=>{if(it.fuera||!ok.has(i)||!esVentana(it))return;const q=Math.max(1,Math.round(+it.cant||1)),L=[];
     for(let u=0;u<q;u++){L.push(String(g.letras?.[id+"|"+i+"|"+u]||"").trim().toUpperCase()||letraN(k));k++}M[id][i]=L})});return M}
 function prodObra(){const ids=prodIds(),g=prodGet(),PL=prodLetras(g),items=[];ids.forEach(id=>{const its=obra(id).items||[],ok=new Set(prodIdx(g,id));its.forEach((it,i)=>{if(!it.fuera&&ok.has(i))items.push({...it,_o:id,_let:PL[id]?.[i]||[],_letP:1})})});
   return {id:"__prod",items,_titulo:prodNombre()+": "+ids.map(id=>numCot(obra(id))).join(", ")}}
