@@ -459,7 +459,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="1.99.0";
+const APP_VER="1.99.1";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -508,14 +508,14 @@ const DEFAULT_CFG = {
   series:{
     s744:{rod:{nylon:6000,abb:12000},perfiles:[
       {nombre:"Cabezal",precio:65000,base:"A",c2:1,c3:1,c4:1,cobro:"metro"},{nombre:"Sillar",precio:65000,base:"A",c2:1,c3:1,c4:1,cobro:"metro"},
-      {nombre:"Jamba",precio:65000,base:"H",c2:2,c3:2,c4:2,cobro:"metro"},{nombre:"Enganche",precio:72000,base:"HN",c2:2,c3:4,c4:2,cobro:"metro"},
-      {nombre:"Traslape",precio:70000,base:"HN",c2:2,c3:2,c4:6,cobro:"metro"},{nombre:"Superior",precio:52000,base:"AN",c2:2,c3:3,c4:4,cobro:"metro"},
+      {nombre:"Jamba",precio:65000,base:"H",c2:2,c3:2,c4:2,cobro:"metro"},{nombre:"Enganche",precio:72000,base:"HN",c2:2,c3:4,c4:4,cobro:"metro"},
+      {nombre:"Traslape",precio:70000,base:"HN",c2:2,c3:2,c4:4,cobro:"metro"},{nombre:"Superior",precio:52000,base:"AN",c2:2,c3:3,c4:4,cobro:"metro"},
       {nombre:"Inferior",precio:70000,base:"AN",c2:2,c3:3,c4:4,cobro:"metro"},{nombre:"Adaptador",precio:30000,base:"H",c2:0,c3:0,c4:1,cobro:"metro"}],
       vid:{"2":{dA:4.5,hC:9,hF:9},"3":{dA:11.5,hC:8.8,hF:6.7},"4":{dA:20.7,hC:9,hF:9}},vid6:{"2":{dA:3.9,hC:8.7,hF:8.7},"3":{dA:10.6,hC:8.5,hF:6.4},"4":{dA:19.5,hC:8.7,hF:8.7}}},
     s8025:{rod:{nylon:6000,abb:12000},perfiles:[
       {nombre:"Cabezal",precio:95000,base:"A",c2:1,c3:1,c4:1,cobro:"min3"},{nombre:"Sillar",precio:85000,base:"A",c2:1,c3:1,c4:1,cobro:"min3"},
-      {nombre:"Jamba",precio:95000,base:"H",c2:2,c3:2,c4:2,cobro:"min3"},{nombre:"Enganche",precio:115000,base:"HN",c2:2,c3:4,c4:2,cobro:"min3"},
-      {nombre:"Traslape",precio:105000,base:"HN",c2:2,c3:2,c4:6,cobro:"min3"},{nombre:"Zócalo superior",precio:100000,base:"AN",c2:2,c3:3,c4:4,cobro:"min3"},
+      {nombre:"Jamba",precio:95000,base:"H",c2:2,c3:2,c4:2,cobro:"min3"},{nombre:"Enganche",precio:115000,base:"HN",c2:2,c3:4,c4:4,cobro:"min3"},
+      {nombre:"Traslape",precio:105000,base:"HN",c2:2,c3:2,c4:4,cobro:"min3"},{nombre:"Zócalo superior",precio:100000,base:"AN",c2:2,c3:3,c4:4,cobro:"min3"},
       {nombre:"Zócalo inferior",precio:120000,base:"AN",c2:2,c3:3,c4:4,cobro:"min3"},{nombre:"Adaptador",precio:40000,base:"H",c2:0,c3:0,c4:1,cobro:"min3"}],
       vid:{"2":{dA:4.5,hC:9,hF:9},"3":{dA:11.5,hC:8.8,hF:6.7},"4":{dA:20.7,hC:9,hF:9}},vid6:{"2":{dA:3.9,hC:8.7,hF:8.7},"3":{dA:10.6,hC:8.5,hF:6.4},"4":{dA:19.5,hC:8.7,hF:8.7}}}
   },
@@ -560,6 +560,8 @@ function migrarCfg(c){if((c.rev||0)<3){for(const sc of Object.values(c.series||{
   if((c.rev||0)<9){for(const sc of Object.values(c.series||{})){const v6={};for(const [n,g] of Object.entries(sc.vid||{}))v6[n]={dA:Math.round((+g.dA-0.3*n)*100)/100,hC:Math.round((+g.hC-0.3)*100)/100,hF:Math.round((+g.hF-0.3)*100)/100};sc.vid6=v6}c.rev=9}
   /* Ventanas de 3 naves: 4 enganches y 2 traslapes (estaba al revés) */
   if((c.rev||0)<10){for(const sc of Object.values(c.series||{})){const E=(sc.perfiles||[]).find(p=>/^enganche$/i.test(p.nombre)),T=(sc.perfiles||[]).find(p=>/^traslape$/i.test(p.nombre));if(E&&T&&+E.c3===2&&+T.c3===4){E.c3=4;T.c3=2}}c.rev=10}
+  /* 4 naves: 4 enganches y 4 traslapes */
+  if((c.rev||0)<11){for(const sc of Object.values(c.series||{})){const E=(sc.perfiles||[]).find(p=>/^enganche$/i.test(p.nombre)),T=(sc.perfiles||[]).find(p=>/^traslape$/i.test(p.nombre));if(E&&T&&+E.c4===2&&+T.c4===6){E.c4=4;T.c4=4}}c.rev=11}
   return c}
 function mergeCfg(base,over){const o=clone(base);for(const k in over){if(over[k]&&typeof over[k]==="object"&&!Array.isArray(over[k])&&o[k]&&typeof o[k]==="object"&&!Array.isArray(o[k]))o[k]=mergeCfg(o[k],over[k]);else o[k]=over[k]}return o}
 
@@ -870,16 +872,19 @@ function pespCampos(it){it.pPer=it.pPer||[{r:"",l:0,c:1,a:90}];it.pAcc=it.pAcc||
    <div class="row" style="gap:6px;margin-top:6px"><input class="cin grow" id="tpl-nom" value="${esc(it.pNom||"")}" placeholder="Ej: Reja ventana barrote 1/2"><button class="btn sm pri" data-act="tpl-guardar">Guardar</button></div>
    <span class="hint">Guarda los perfiles, fórmulas, accesorios y vidrios (no las medidas). Se editan o borran en Ajustes → Plantillas.</span></details>`}
 function despiecePuerta(it,P,acc,T){
-  const A=anchoEf(it),H=it.alto,tb=tableroPta(it),sis="Puertas";
-  const R=(ref,l,c,ang)=>{if(l>0&&c>0)P.push({nombre:ref,largo:Math.round(l),cant:c,ref,sis,...(ang?{ang}:{})})};
+  /* Descuadre: el marco (U66/U78) va con el ancho de arriba; los horizontales de la hoja, arriba con el de arriba y abajo con el de abajo;
+     el bastidor del centro con el promedio. Verticales y tablero como siempre (tablero con el menor) */
+  const A=anchoEf(it),Aa=+it.ancho||0,Ab=+it.anchoAb>0?+it.anchoAb:Aa,Am=(Aa+Ab)/2,H=it.alto,tb=tableroPta(it),sis="Puertas";
+  const R=(ref,l,c,ang)=>{if(l>0&&c>0)P.push({nombre:ref,largo:Math.round(l),cant:c,ref,sis,...(ang?{ang}:{})})},
+    R2=(ref,a,b,ang)=>{if(Math.round(a)===Math.round(b))R(ref,a,2,ang);else{R(ref,a,1,ang);R(ref,b,1,ang)}};
   if(it.tipo==="p1"){
-    R("U66",A,1);R("U66",H-25,2);R("T77",A-60,2);R("T77",H-40,2);
-    R("T166",A-110,1);R("A61",A-110,4);R("A61",(H-155)/2,4);
+    R("U66",Aa,1);R("U66",H-25,2);R2("T77",Aa-60,Ab-60);R("T77",H-40,2);
+    R("T166",Am-110,1);if(Aa===Ab)R("A61",Aa-110,4);else{R("A61",Aa-110,1);R("A61",Am-110,2);R("A61",Ab-110,1)}R("A61",(H-155)/2,4);
     chapaAcc(it,acc);acc.push(["Bisagra 3″",3,"bisagra1"]);
   }else{
     const t244=it.nave==="t244",nv=t244?"T244":"T87",dA=t244?212:136,dH=t244?192:116;
-    R("U78",A,1);R("U78",H-25,2);R(nv,A-dA,2);R(nv,H-40,2);
-    for(const s of tb.mat==="f06"?["S343","S344"]:["U71"]){const al=s!=="U71";R(s,H-dH,2,al?90:0);R(s,A-dA,2,al?45:0)} // Álamo: verticales rectos, horizontales a 45°
+    R("U78",Aa,1);R("U78",H-25,2);R2(nv,Aa-dA,Ab-dA);R(nv,H-40,2);
+    for(const s of tb.mat==="f06"?["S343","S344"]:["U71"]){const al=s!=="U71";R(s,H-dH,2,al?90:0);R2(s,Aa-dA,Ab-dA,al?45:0)} // Álamo: verticales rectos, horizontales a 45°
     chapaAcc(it,acc);acc.push(["Bisagra",4,"bisagra15"],["Tornillería y silicona",1,"tornSil"]);
     if(A<=1100)acc.push(["Varilla 3/8″",2,"varilla"]);
     if(tb.mat==="f06")acc.push(["Empaque cuña (m)",Math.round(2*(tb.bw+tb.bh)/10)/100,"cuna"]);
