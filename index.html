@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.0.1";
+const APP_VER="2.0.2";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -1079,6 +1079,7 @@ function despiece(it){if(it.tipo==="otro")return {perfiles:[],vidrios:[],tab:[],
       pp("Cabezal ducha","cabezal",m.cab,1);pp("Sillar ducha","sillar",m.sil,1);pp("Jamba ducha","jamba",m.jamba,2);
       pp("Nave de ducha","naveDucha",m.W,4);pp("Nave de ducha","naveDucha",m.hf,2);pp("Nave de ducha","naveDucha",m.hc,2);
       pp("Barra toallero","toallero",m.W-80,2);
+      P.push({nombre:"A15",largo:Math.round(escAncho()*10),cant:8,ref:"a15",sis:"Escuadras"});  // cada nave es un marco de nave de ducha a 45° con 4 escuadras, como en cocinas
       vid(m.aw,m.ahf,1,"fija · acrílico");vid(m.aw,m.ahc,1,"corrediza · acrílico");acc.push(["Rodachinas ducha",2,"rodachina"],["Manija ducha",1,"manija"],["Soportes barra toallero",2,"soporte"]);break}
     case"pasamanos":break;
   }
@@ -1160,7 +1161,9 @@ function calcCot(items,opts){opts=opts||{};
         const pl=pools[key]=pools[key]||{tipo:"Puertas",modo:cfg.puertas.cobro?.[p.ref]||"metro",serie:"Puertas",perfil:p.ref,color:it.color||"",precio:tira/((cfg.barra||6000)/1000),tira,m:0,partes:[]};
         const m=p.largo*p.cant*q/1000;pl.m+=m;pl.partes.push([i,m])}}
     else if(it.tipo==="divac"){const dv=cfg.divac||{};
-      for(const p of dp.perfiles){const nd=p.ref==="naveDucha",key=(nd?"COC|naveDucha|":"DAC|"+p.ref+"|")+(it.color||""),tira=(+(nd?cfg.cocina?.naveDucha:dv.perfiles?.[p.ref])||0)*f;
+      for(const p of dp.perfiles){if(p.ref==="a15"){const tira=+cfg.cocina?.a15||0,pl=pools["COC|a15|"]=pools["COC|a15|"]||{tipo:"Cocina",modo:"metro",serie:"Cocina",perfil:"A15 (escuadras)",color:"",precio:tira/((cfg.barra||6000)/1000),tira,m:0,partes:[]};
+          const m=p.largo*p.cant*q/1000;pl.m+=m;pl.partes.push([i,m]);continue}
+        const nd=p.ref==="naveDucha",key=(nd?"COC|naveDucha|":"DAC|"+p.ref+"|")+(it.color||""),tira=(+(nd?cfg.cocina?.naveDucha:dv.perfiles?.[p.ref])||0)*f;
         const pl=pools[key]=pools[key]||{tipo:nd?"Cocina":"División acrílico",modo:nd?(cfg.cocina?.cobro||"tira"):(dv.cobro||"tira"),serie:nd?"Cocina":"División acrílico",perfil:p.nombre,color:it.color||"",precio:tira/((cfg.barra||6000)/1000),tira,m:0,partes:[]};
         const m=p.largo*p.cant*q/1000;pl.m+=m;pl.partes.push([i,m])}}
     else if(ser){const sc=cfg.series[it.tipo];
@@ -1734,7 +1737,7 @@ function faltanItem(it){if(!it||it.fuera||it.precioManual>0)return [];const F=ne
     if(dp.tab.length&&z(cfg.puertas.marmo.precio))F.add("Lámina PVC marmolizado");for(const [n,c,k] of dp.acc)if(k&&c>0&&z(cc[k]))F.add(n.replace(/ \(.*\)/,""))}
   else if(it.tipo==="vidrio"){if(z(vidrioDe(it.vidrio).m2))F.add("Vidrio "+vidrioDe(it.vidrio).nombre)}
   else if(it.tipo==="division"){const r=vidriosDivision(it);if(z(precioDivM2(r)))F.add(r.modo==="especial"?"Vidrio templado a la medida (m²)":"Vidrio templado (m²)");if(z(cfg.division.accesorios))F.add("Accesorios división")}
-  else if(it.tipo==="divac"){const dv=cfg.divac||{};for(const p of dp.perfiles){const v=p.ref==="naveDucha"?cfg.cocina?.naveDucha:dv.perfiles?.[p.ref];if(z(v))F.add(p.nombre)}
+  else if(it.tipo==="divac"){const dv=cfg.divac||{};for(const p of dp.perfiles){const v=p.ref==="naveDucha"?cfg.cocina?.naveDucha:p.ref==="a15"?cfg.cocina?.a15:dv.perfiles?.[p.ref];if(z(v))F.add(p.nombre)}
     for(const l of laminasAcr(acrRects(dp.vidrios)))if(z(l.precio))F.add("Lámina acrílico "+l.t);for(const [n,c,k] of dp.acc)if(k&&z(dv.acc?.[k]))F.add(n)}
   return [...F]}
 function faltanItems(items){const F=new Set();for(const it of items||[])faltanItem(it).forEach(x=>F.add(x));return [...F]}
@@ -2194,7 +2197,7 @@ function ptaInfo(it,c){
 function divacInfo(it){const m=divacMed(it),mx=(+(S.cfg.divac?.max)||127)*10,lam=laminasAcr([{w:m.aw,h:m.ahf},{w:m.aw,h:m.ahc}]),row=(a,b)=>`<tr><td>${a}</td><td class="n"><b>${b}</b></td></tr>`;
   return `${m.Am>mx?`<div class="note" style="color:var(--bad)">Pasa del máximo de ${cm(mx)} cm para una división recta.</div>`:""}<table class="tbl"><tbody>
     ${row("Cabezal ducha (1)",cm(m.cab))}${row("Sillar ducha (1)",cm(m.sil))}${row("Jambas ducha (2)",cm(m.jamba))}
-    ${row("Nave fija",cm(m.W)+" × "+cm(m.hf))}${row("Nave corrediza",cm(m.W)+" × "+cm(m.hc))}${row("Barra toallero (2)",cm(m.W-80))}
+    ${row("Nave fija",cm(m.W)+" × "+cm(m.hf))}${row("Nave corrediza",cm(m.W)+" × "+cm(m.hc))}${row("Barra toallero (2)",cm(m.W-80))}${row("Escuadras A15",8)}
     ${row("Acrílico fija",cm(m.aw)+" × "+cm(m.ahf))}${row("Acrílico corrediza",cm(m.aw)+" × "+cm(m.ahc))}
     ${row("Lámina de acrílico",lam.map(l=>l.n+" de "+l.t).join(" + "))}</tbody></table>`}
 function divInfo(it){const r=vidriosDivision(it),st=n=>n==null?"":` <span style="color:${n>0?"var(--ok)":"var(--bad)"}">(${n>0?n+" en stock":"sin stock"})</span>`;
@@ -2852,7 +2855,7 @@ function vAjustes(){
   ${sec("aj-divac","Divisiones en aluminio y acrílico","Perfiles de ducha, láminas de acrílico y accesorios",`<div class="fgrid">${fld("da-cab","Cabezal ducha $/tira","divac.perfiles.cabezal",c.divac.perfiles.cabezal)}${fld("da-sil","Sillar ducha $/tira","divac.perfiles.sillar",c.divac.perfiles.sillar)}${fld("da-jam","Jamba ducha $/tira","divac.perfiles.jamba",c.divac.perfiles.jamba)}${fld("da-toa","Barra toallero $/tira","divac.perfiles.toallero",c.divac.perfiles.toallero)}
     ${fld("da-rod","Rodachina ducha $/und","divac.acc.rodachina",c.divac.acc.rodachina)}${fld("da-man","Manija ducha $/und","divac.acc.manija",c.divac.acc.manija)}${fld("da-sop","Soporte toallero $/und","divac.acc.soporte",c.divac.acc.soporte)}
     ${c.divac.acr.map((l,i)=>fld("da-acr"+i,"Lámina acrílico "+l.ancho+"×"+l.alto+" $","divac.acr."+i+".precio",l.precio)).join("")}${fld("da-acc","Otros accesorios $/división (opcional)","divac.accesorios",c.divac.accesorios)}${fld("da-max","Ancho máximo recta (cm)","divac.max",c.divac.max)}</div>
-   <div class="small muted">La nave usa el mismo perfil y precio de «Nave de ducha» de Cocinas.</div>`)}
+   <div class="small muted">Cada nave se arma como un marco de cocina: perfil «Nave de ducha» a 45° con 4 escuadras A15 (mismos precios de Cocinas).</div>`)}
   ${sec("aj-accesorios","Accesorios","Rodamientos, empaques, chapas, bisagras, manijas y demás",`
    <h3>Ventanas</h3><div class="fgrid">
    ${Object.entries(c.series).map(([k,sc])=>fld("rn-"+k,"Rodamiento nylon "+TIPOS[k].corto+" $","series."+k+".rod.nylon",sc.rod?.nylon)+fld("ra-"+k,"Rodamiento ABB "+TIPOS[k].corto+" $","series."+k+".rod.abb",sc.rod?.abb)).join("")}
