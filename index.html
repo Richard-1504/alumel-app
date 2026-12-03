@@ -229,6 +229,7 @@ tr.sel-off td:not(:first-child){opacity:.45}
 .lote-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 46px minmax(0,1.3fr) 34px;gap:5px;align-items:center}
 .lote-r .cin{width:100%;min-width:0;padding:8px 6px}.lote-r .btn{padding:6px 0;min-height:36px}
 .lote.con-d .lote-r{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px 50px minmax(0,1.2fr) 32px}
+.lote-a{display:grid;gap:3px}.lote-a input:first-child{border-bottom-left-radius:4px;border-bottom-right-radius:4px}.lote-a input+input{border-top-left-radius:4px;border-top-right-radius:4px;font-size:14px;padding-top:6px;padding-bottom:6px}
 .lote-d{padding:6px 2px!important;font-size:13px}
 .lote-x{display:grid;gap:4px;padding:8px;border:1px dashed var(--line);border-radius:8px;background:var(--surface-2);font-size:13px}
 .lote.con-v .lote-r{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px minmax(0,1.6fr) 32px}
@@ -463,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="1.99.2";
+const APP_VER="1.99.3";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2126,20 +2127,20 @@ function loteHtml(it){if(!it.lote||!it.lote.length)it.lote=[{a:0,h:0,c:1,u:""}];
   const dOf=r=>{const v=r.d||dd;return DS.find(x=>x[0]===v)||DS[0]};
   const VS=it.tipo==="vidrio",vSel=(r,i)=>`<select id="lt-${i}-v" class="cin" data-lote="${i}.v" aria-label="Vidrio fila ${i+1}"><option value="">${esc(vidrioDe(it.vidrio).nombre)}</option>${S.cfg.vidrios.filter(v=>v.id!==it.vidrio).map(v=>`<option value="${v.id}" ${r.v===v.id?"selected":""}>${esc(v.nombre)}</option>`).join("")}</select>`;
   return `<div class="lote${DS.length?" con-d":""}${VS?" con-v":""}"><div class="lote-r lote-h"><span>Ancho</span><span>Alto</span><span>Cant</span>${DS.length?"<span>Fija</span>":""}<span>${VS?"Vidrio":"Ubicación"}</span><span></span></div>
-   ${L.map((r,i)=>`<div class="lote-r"><input id="lt-${i}-a" class="cin" inputmode="decimal" data-lote="${i}.a" value="${r.a?cm(r.a):""}" placeholder="cm" aria-label="Ancho ${i+1}">
+   ${L.map((r,i)=>`<div class="lote-r">${VS?`<input id="lt-${i}-a" class="cin" inputmode="decimal" data-lote="${i}.a" value="${r.a?cm(r.a):""}" placeholder="cm" aria-label="Ancho ${i+1}">`:`<div class="lote-a"><input id="lt-${i}-a" class="cin" inputmode="decimal" data-lote="${i}.a" value="${r.a?cm(r.a):""}" placeholder="arriba" aria-label="Ancho arriba ${i+1}"><input id="lt-${i}-ab" class="cin" inputmode="decimal" data-lote="${i}.ab" value="${r.ab>0?cm(r.ab):""}" placeholder="abajo" aria-label="Ancho abajo ${i+1} (si hay descuadre)"></div>`}
     ${it.tipo==="division"&&it.divModo!=="especial"?`<select id="lt-${i}-h" class="cin" data-lote="${i}.h" aria-label="Alto ${i+1}">${[1800,1900].map(v=>`<option value="${v/10}" ${(r.h||it.alto||1900)===v?"selected":""}>${v/10}</option>`).join("")}</select>`
      :`<input id="lt-${i}-h" class="cin" inputmode="decimal" data-lote="${i}.h" value="${r.h?cm(r.h):""}" placeholder="cm" aria-label="Alto ${i+1}">`}
     <input id="lt-${i}-c" class="cin" inputmode="numeric" data-lote="${i}.c" value="${r.c||1}" aria-label="Cantidad ${i+1}">
     ${DS.length?`<button class="btn sm lote-d" data-act="lote-d" data-i="${i}" aria-label="Lado de la fija, fila ${i+1}">${dOf(r)[1]}</button>`:""}
     ${VS?vSel(r,i):`<input id="lt-${i}-u" class="cin" data-lote="${i}.u" value="${esc(r.u||"")}" placeholder="Sala…" aria-label="Ubicación ${i+1}">`}
-    ${i<L.length-1?`<button class="btn sm${(r.i!=null&&r.i!=="")||r.ab>0?" pri":""}" data-act="lote-mas" data-i="${i}" aria-label="Más opciones de la fila ${i+1}" aria-expanded="${!!r.open}">⋯</button>`:"<span></span>"}</div>
-    ${r.open&&i<L.length-1?`<div class="lote-x">${VS?`<label for="lt-${i}-u">Ubicación</label><input id="lt-${i}-u" class="cin" data-lote="${i}.u" value="${esc(r.u||"")}" placeholder="Sala…">`:`<label for="lt-${i}-ab">Ancho abajo, si hay descuadre (cm)</label><input id="lt-${i}-ab" class="cin" inputmode="decimal" data-lote="${i}.ab" value="${r.ab>0?cm(r.ab):""}" placeholder="Igual al ancho (${r.a?cm(r.a):"—"})">`}<label for="lt-${i}-i">Mano de obra de esta ${VS?"pieza ($ por m²)":"ventana ($)"}</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input id="lt-${i}-i" class="cin grow" inputmode="numeric" data-lote="${i}.i" value="${r.i??""}" placeholder="${money(it.instalacion??instDe(it.tipo))} (la general)">
+    ${i<L.length-1?`<button class="btn sm${(r.i!=null&&r.i!=="")?" pri":""}" data-act="lote-mas" data-i="${i}" aria-label="Más opciones de la fila ${i+1}" aria-expanded="${!!r.open}">⋯</button>`:"<span></span>"}</div>
+    ${r.open&&i<L.length-1?`<div class="lote-x">${VS?`<label for="lt-${i}-u">Ubicación</label><input id="lt-${i}-u" class="cin" data-lote="${i}.u" value="${esc(r.u||"")}" placeholder="Sala…">`:""}<label for="lt-${i}-i">Mano de obra de esta ${VS?"pieza ($ por m²)":"ventana ($)"}</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input id="lt-${i}-i" class="cin grow" inputmode="numeric" data-lote="${i}.i" value="${r.i??""}" placeholder="${money(it.instalacion??instDe(it.tipo))} (la general)">
      <button class="btn sm danger" data-act="lote-del" data-i="${i}">Quitar fila</button></div><span class="hint">Déjalo vacío para usar la mano de obra general de abajo.</span></div>`:""}`).join("")}</div>
   <div class="panel" id="lote-res" style="gap:4px">${loteRes(it)}</div>
   <div class="fgrid">
     ${it.tipo==="division"||VS?"":`<div class="field"><label for="it-color">Color perfil</label><select id="it-color" data-it="color">${S.cfg.colores.map(c=>`<option ${c.nombre===it.color?"selected":""}>${esc(c.nombre)}</option>`).join("")}</select></div>`}
     ${TIPOS[it.tipo]?.puerta||it.tipo==="division"?"":`<div class="field${VS?" full":""}"><label for="it-vidrio">${VS?"Vidrio para todas (las filas sin otro vidrio)":"Vidrio"}</label><select id="it-vidrio" data-it="vidrio">${S.cfg.vidrios.map(v=>`<option value="${v.id}" ${v.id===it.vidrio?"selected":""}>${esc(v.nombre)} · ${money(+v.m2||0)}/m²</option>`).join("")}</select></div>`}
-    <div class="field full"><label for="it-inst">Mano de obra general ${VS?"por m²":"por unidad"} ($)</label><input id="it-inst" inputmode="numeric" data-it="instalacion" value="${it.instalacion??instDe(it.tipo)}"><span class="hint">${VS?"0 si es solo venta. ":""}Para cambiarla en una ${VS?"pieza":"ventana"}, toca ⋯ en su fila${VS?"":" (ahí también pones el ancho de abajo si la ventana tiene descuadre)"}.</span></div></div>`}
+    <div class="field full"><label for="it-inst">Mano de obra general ${VS?"por m²":"por unidad"} ($)</label><input id="it-inst" inputmode="numeric" data-it="instalacion" value="${it.instalacion??instDe(it.tipo)}"><span class="hint">${VS?"0 si es solo venta. ":""}Para cambiarla en una ${VS?"pieza":"ventana"}, toca ⋯ en su fila.${VS?"":" Si no hay descuadre, deja vacío el ancho de abajo."}</span></div></div>`}
 function ptaOpciones(it){
   const seg=(lbl,k,opts,def)=>`<div class="field"><label>${lbl}</label><div class="seg">${opts.map(([v,t])=>`<button data-act="it-set" data-k="${k}" data-v="${v}" aria-pressed="${(it[k]||def)===v}">${t}</button>`).join("")}</div></div>`;
   let h=chapaSel(it)+(it.tipo==="p1"?seg("Tablero","tab1",[["f06","F06"],["marmo","PVC marmolizado"],["cielo","PVC cielorraso"]],"f06")
