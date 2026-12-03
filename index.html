@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.0.2";
+const APP_VER="2.0.3";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -536,7 +536,7 @@ const DEFAULT_CFG = {
   chapas:[{nombre:"Chapa",precio:0}],chapasVen:[],
   escuadrasTxt:"2, 3, 5",
   rodamientos:{nylon:6000,abb:12000}, empaqueMl:2500, instalacion:60000, pasamanosRecargo:30, melamina:{colores:[{nombre:"Blanco",precio:0}],ancho:183,alto:244,precio:0,sierra:4,fondoAncho:183,fondoAlto:244,fondoPrecio:0,cantoFlex:0,cantoRigido:0},cocina:{naveDucha:28000,cobro:"tira",a15:90000,cobroA15:"metro",t78:0,cobroT78:"metro",maxPuertaInf:38,altoInf:80,escuadra:8,descPvc:3.7,bisagra:3000,manija:3000,empaque:2500,losero:30000,vidrioHueco:15000,recargo:30,maxPuerta:32,alto:61.5}, instalacionTipo:{division:200000}, division:{espesor:"8 mm",templadoM2:90000,especialM2:140000,accesorios:130000,paso:5,traslape:1,vidrios:[]},
-  divac:{perfiles:{cabezal:0,sillar:0,jamba:0,toallero:0},acc:{rodachina:0,manija:0,soporte:0},cobro:"tira",acr:[{ancho:120,alto:180,precio:0},{ancho:100,alto:180,precio:0}],accesorios:0,max:127}, redondeoVidrio:10, laminaVidrio:{ancho:330,alto:214},
+  divac:{perfiles:{cabezal:0,sillar:0,jamba:0,toallero:0},cobroP:{cabezal:"metro",sillar:"metro",jamba:"metro",toallero:"metro"},acc:{rodachina:0,manija:0,soporte:0},cobro:"tira",acr:[{ancho:120,alto:180,precio:0},{ancho:100,alto:180,precio:0}],accesorios:0,max:127}, redondeoVidrio:10, laminaVidrio:{ancho:330,alto:214},
   margen:0, redondeo:1000,
   barra:6000, sierra:4, sierra45:4, cobroInicio:1, cobroInicioVid:1, reciboInicio:1, vidrioMinM2:0,rolloEmpaque:100,instVid:{l1:0.4,l2:0.8,l3:1.2,v1:15000,v2:20000,v3:25000,v4:30000},
   desc:{
@@ -1164,7 +1164,7 @@ function calcCot(items,opts){opts=opts||{};
       for(const p of dp.perfiles){if(p.ref==="a15"){const tira=+cfg.cocina?.a15||0,pl=pools["COC|a15|"]=pools["COC|a15|"]||{tipo:"Cocina",modo:"metro",serie:"Cocina",perfil:"A15 (escuadras)",color:"",precio:tira/((cfg.barra||6000)/1000),tira,m:0,partes:[]};
           const m=p.largo*p.cant*q/1000;pl.m+=m;pl.partes.push([i,m]);continue}
         const nd=p.ref==="naveDucha",key=(nd?"COC|naveDucha|":"DAC|"+p.ref+"|")+(it.color||""),tira=(+(nd?cfg.cocina?.naveDucha:dv.perfiles?.[p.ref])||0)*f;
-        const pl=pools[key]=pools[key]||{tipo:nd?"Cocina":"División acrílico",modo:nd?(cfg.cocina?.cobro||"tira"):(dv.cobro||"tira"),serie:nd?"Cocina":"División acrílico",perfil:p.nombre,color:it.color||"",precio:tira/((cfg.barra||6000)/1000),tira,m:0,partes:[]};
+        const pl=pools[key]=pools[key]||{tipo:nd?"Cocina":"División acrílico",modo:nd?(cfg.cocina?.cobro||"tira"):(dv.cobroP?.[p.ref]||"metro"),serie:nd?"Cocina":"División acrílico",perfil:p.nombre,color:it.color||"",precio:tira/((cfg.barra||6000)/1000),tira,m:0,partes:[]};
         const m=p.largo*p.cant*q/1000;pl.m+=m;pl.partes.push([i,m])}}
     else if(ser){const sc=cfg.series[it.tipo];
       for(const p of dp.perfiles){const key=it.tipo+"|"+p.nombre+"|"+(it.color||"");const ref=sc.perfiles.find(x=>x.nombre===p.nombre);
@@ -1756,6 +1756,18 @@ async function totalManualSet(ctx,v,cat){v=v>0?v:0;const pon=o=>{if(cat){const m
 async function marcarItems(ctx,fn){if(ctx==="__draft"){fn(S.draft.items);render();return}const o=obra(ctx);if(!o||S.readonly)return;const items=clone(o.items||[]);fn(items);
   const o2={...o,items},calc=calcPreciosIniciales(o2);try{await guardar("obras",o.id,{...o2,calc,total:calc.resumen.total,calcFalta:faltanItems(items).length>0});render()}catch(e){}}
 /* Ficha del ítem: figura grande y resumen de sus cortes */
+/* Cuánto vale el ítem, pieza por pieza (calculado solo, sin compartir tiras con otros ítems) */
+function valorDet(it){let c;try{c=calcCot([{...it,precioManual:0,fuera:false}])}catch(e){return ""}const l=c.lineas[0]||{},q=Math.max(1,+it.cant||1),row=(a,b,v,cl)=>`<tr${cl?` class="${cl}"`:""}><td>${a}</td><td class="small muted">${b||""}</td><td class="n"><b>${money(v)}</b></td></tr>`;
+  let h="";
+  for(const m of c.materiales)h+=row(esc(m.perfil+(m.color?" "+m.color:"")),esc(m.cobrado||""),m.valor);
+  if(l.vid>0){if(it.tipo==="divac"){const dp=despiece({...it,cant:1});h+=row("Acrílico",laminasAcr(acrRects(dp.vidrios,q)).map(x=>x.n+" lámina"+(x.n>1?"s":"")+" "+x.t+" × "+money(x.precio)).join(" + "),l.vid)}else h+=row("Vidrio",l.m2?nfm(Math.round(l.m2*100)/100)+" m²":"",l.vid)}
+  for(const t of c.tableros||[])h+=row(esc(t.nombre),esc(t.cobrado||""),t.valor);
+  for(const a of c.accDet)h+=row(esc(a.nombre),nfm(a.cant)+(a.metros?" m":"")+" × "+money(a.unit),a.valor);
+  if(l.inst>0)h+=row("Mano de obra","",l.inst);
+  const base=(l.perf||0)+(l.vid||0)+(l.tab||0)+(l.acc||0)+(l.inst||0);
+  h+=row("<b>Costo</b>","",base,"tot")+row("Ganancia y redondeo",base>0?"+"+nfm(Math.round((l.total/base-1)*1000)/10)+" %":"",l.total-base)+row("<b>Total</b>",q>1?"para "+q+" · "+money(l.total/q)+" c/u":"",l.total,"tot");
+  return `<details class="ficha-cortes"><summary class="sec-t" style="cursor:pointer">Cuánto vale (detalle)</summary><div class="panel ipanel"><div class="tbl-wrap"><table><tbody>${h}</tbody></table></div>
+    <div class="small muted" style="margin-top:6px">Calculado para este ítem solo. En la cotización las tiras se comparten con los demás ítems, así que el valor puede cambiar un poco.</div></div></details>`}
 function itemFicha(ctx,i){const o=ctx==="__draft"?S.draft:obra(ctx),it=o?.items?.[i];if(!it)return;
   const dp=despiece(it),q=Math.max(1,+it.cant||1),L=letrasObra(o.items)[i]||[],calc=o.id&&o.calc?o.calc:calcCot(o.items),lin=calc.lineas?.[i];
   const P={};dp.perfiles.forEach(x=>{const k=x.nombre+"|"+x.largo+"|"+(x.ang||90);(P[k]=P[k]||{...x,cant:0}).cant+=x.cant});
@@ -1769,6 +1781,7 @@ function itemFicha(ctx,i){const o=ctx==="__draft"?S.draft:obra(ctx),it=o?.items?
    ${(dp.tab||[]).length?`<div class="small" style="font-weight:600;margin:10px 0 4px">Láminas (PVC)</div><div class="small mono">${dp.tab.map(t=>`${t.cant} × ${cm(t.ancho)} × ${cm(t.alto)}${t.nota?" · "+esc(t.nota):""}`).join("<br>")}</div>`:""}</details>`:""}
    ${dp.vidrios.length?`<div class="sec-t">Vidrios</div><div class="panel ipanel"><div class="tbl-wrap"><table><tbody>${dp.vidrios.map(v=>`<tr><td>${esc(v.nota||"Vidrio")}</td><td class="n mono">${cm(v.ancho)} × ${cm(v.alto)}</td><td class="n"><b>${v.cant}</b></td></tr>`).join("")}</tbody></table></div></div>`:""}
    ${dp.acc.length?`<div class="sec-t">Accesorios</div><div class="small">${dp.acc.filter(a=>+a[1]>0).map(([n,c])=>`${esc(String(n).replace(/\s*\((m|par|piezas)\)\s*$/,""))}: <b>${nfm(+c)}${/\(m\)\s*$/.test(n)?" m":""}</b>`).join(" · ")}</div>`:""}
+   ${lin&&!it.fuera&&!(it.precioManual>0)&&it.tipo!=="otro"?valorDet(it):""}
    ${lin&&!it.fuera?`<div class="row sp" style="margin-top:4px"><span class="eyebrow">Valor</span><b class="num" style="font-size:18px">${money(lin.total)}${q>1?` <span class="small muted">(${money(lin.total/q)} c/u)</span>`:""}</b></div>`:""}
    ${ed?`<div class="row"><button class="btn pri grow" data-act="${ctx==="__draft"?"editar-item":"item-editar"}" data-id="${esc(ctx)}" data-i="${i}">Editar ítem</button><button class="btn grow" data-act="cerrar">Cerrar</button></div>`:""}`)}
 function tablaItems(items,calc,editable,cong,ctx,opts,cat){
@@ -2852,8 +2865,9 @@ function vAjustes(){
     :`<span class="small muted">Agrega las medidas estándar que manejas (ancho × alto) y cuántas tienes.</span>`}
    <span class="small muted">Al aprobar una cotización se descuentan del stock los vidrios estándar que usa; si cancelas la aprobación, se devuelven.</span>`)}
 
-  ${sec("aj-divac","Divisiones en aluminio y acrílico","Perfiles de ducha, láminas de acrílico y accesorios",`<div class="fgrid">${fld("da-cab","Cabezal ducha $/tira","divac.perfiles.cabezal",c.divac.perfiles.cabezal)}${fld("da-sil","Sillar ducha $/tira","divac.perfiles.sillar",c.divac.perfiles.sillar)}${fld("da-jam","Jamba ducha $/tira","divac.perfiles.jamba",c.divac.perfiles.jamba)}${fld("da-toa","Barra toallero $/tira","divac.perfiles.toallero",c.divac.perfiles.toallero)}
-    ${fld("da-rod","Rodachina ducha $/und","divac.acc.rodachina",c.divac.acc.rodachina)}${fld("da-man","Manija ducha $/und","divac.acc.manija",c.divac.acc.manija)}${fld("da-sop","Soporte toallero $/und","divac.acc.soporte",c.divac.acc.soporte)}
+  ${sec("aj-divac","Divisiones en aluminio y acrílico","Perfiles de ducha, láminas de acrílico y accesorios",`<div class="small muted" style="margin-bottom:6px">Perfiles: precio de la tira y forma de cobro. ${esc(MODOS_AYUDA)}</div>
+    ${[["cabezal","Cabezal ducha"],["sillar","Sillar ducha"],["jamba","Jamba ducha"],["toallero","Barra toallero"]].map(([k,n])=>`<div class="pf"><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="grow"><b>${n}</b> <span class="small muted">$/tira</span></div></div><div class="pf-c">${inp("divac.perfiles."+k,c.divac.perfiles[k],"Precio "+n)}${selModo("divac.cobroP."+k,(c.divac.cobroP||{})[k]||"metro",n)}</div></div>`).join("")}
+    <div class="fgrid">${fld("da-rod","Rodachina ducha $/und","divac.acc.rodachina",c.divac.acc.rodachina)}${fld("da-man","Manija ducha $/und","divac.acc.manija",c.divac.acc.manija)}${fld("da-sop","Soporte toallero $/und","divac.acc.soporte",c.divac.acc.soporte)}
     ${c.divac.acr.map((l,i)=>fld("da-acr"+i,"Lámina acrílico "+l.ancho+"×"+l.alto+" $","divac.acr."+i+".precio",l.precio)).join("")}${fld("da-acc","Otros accesorios $/división (opcional)","divac.accesorios",c.divac.accesorios)}${fld("da-max","Ancho máximo recta (cm)","divac.max",c.divac.max)}</div>
    <div class="small muted">Cada nave se arma como un marco de cocina: perfil «Nave de ducha» a 45° con 4 escuadras A15 (mismos precios de Cocinas).</div>`)}
   ${sec("aj-accesorios","Accesorios","Rodamientos, empaques, chapas, bisagras, manijas y demás",`
