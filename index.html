@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="1.99.3";
+const APP_VER="1.99.4";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -842,7 +842,7 @@ function pespCampos(it){it.pPer=it.pPer||[{r:"",l:0,c:1,a:90}];it.pAcc=it.pAcc||
    ${otra?`<input class="cin" style="margin-top:6px" data-it="clase" value="${esc(cl)}" placeholder="Ej: Pérgola, Baranda, Marco de espejo">`:""}<span class="hint">En la cotización y el PDF sale agrupado así.</span></div>
   <div class="fgrid">
     <div class="dsc-g full"><div class="field dsc-a"><label for="it-ancho">Ancho arriba (cm)</label><input id="it-ancho" inputmode="decimal" data-it="ancho" value="${cm(it.ancho)}"></div>
-    <div class="field dsc-b"><label for="it-anchoab">Ancho abajo (cm)</label><input id="it-anchoab" inputmode="decimal" data-it="anchoAb" value="${+it.anchoAb>0?cm(it.anchoAb):""}" placeholder="Igual (sin descuadre)"></div>
+    <div class="field dsc-b"><label for="it-anchoab">Ancho abajo (cm)</label><input id="it-anchoab" inputmode="decimal" data-it="anchoAb" value="${+it.anchoAb>0?cm(it.anchoAb):it.ancho?cm(it.ancho):""}" placeholder="Igual (sin descuadre)"></div>
     <div class="field dsc-h"><label for="it-alto">Alto (cm)</label><input id="it-alto" inputmode="decimal" data-it="alto" value="${cm(it.alto)}"></div></div>
     <div class="field"><label for="it-cant">Cantidad</label><input id="it-cant" inputmode="numeric" data-it="cant" value="${it.cant}"></div>
     <div class="field"><label for="it-color">Color perfil</label><select id="it-color" data-it="color">${S.cfg.colores.map(c=>`<option ${c.nombre===it.color?"selected":""}>${esc(c.nombre)}</option>`).join("")}</select></div></div>
@@ -2097,7 +2097,7 @@ function itemSheetHtml(){
     ${it.tipo!=="vidrio"?`<span class="hint">Todas con la misma referencia, color, vidrio y mano de obra de esta pantalla. Escribe una medida por fila; la fila nueva aparece sola.${distsLote(it).length?" En <b>Fija</b> tocas para cambiar el lado de cada ventana (Izq / Der"+((it.naves||2)===2?" / Corr = ambas corredizas":"")+").":""}</span>`:""}</div>`:""}
   ${it.loteOn&&puedeLote(it)?loteHtml(it):it.tipo==="pesp"?pespCampos(it):it.tipo==="pasamanos"?pasaCampos(it):it.tipo==="cocina"?cocinaCampos(it):`  <div class="fgrid">
     <div class="dsc-g full"><div class="field dsc-a"><label for="it-ancho">Ancho${it.tipo==="vidrio"?"":" arriba"} (cm)</label><input id="it-ancho" inputmode="decimal" data-it="ancho" value="${cm(it.ancho)}"></div>
-    ${it.tipo==="vidrio"?"":`<div class="field dsc-b"><label for="it-anchoab">Ancho abajo (cm)</label><input id="it-anchoab" inputmode="decimal" data-it="anchoAb" value="${+it.anchoAb>0?cm(it.anchoAb):""}" placeholder="Igual (sin descuadre)"></div>`}
+    ${it.tipo==="vidrio"?"":`<div class="field dsc-b"><label for="it-anchoab">Ancho abajo (cm)</label><input id="it-anchoab" inputmode="decimal" data-it="anchoAb" value="${+it.anchoAb>0?cm(it.anchoAb):it.ancho?cm(it.ancho):""}" placeholder="Igual (sin descuadre)"></div>`}
     ${it.tipo==="division"&&it.divModo!=="especial"?`<div class="field dsc-h"><label>Alto (cm)</label><div class="seg">${[1800,1900].map(v=>`<button data-act="it-alto" data-v="${v}" aria-pressed="${it.alto===v}" style="min-height:44px">${v/10}</button>`).join("")}</div></div>`
      :`<div class="field dsc-h"><label for="it-alto">Alto (cm)</label><input id="it-alto" inputmode="decimal" data-it="alto" value="${cm(it.alto)}"></div>`}</div>
     <div class="field"><label for="it-cant">Cantidad</label><input id="it-cant" inputmode="numeric" data-it="cant" value="${it.cant}"></div>
@@ -2127,7 +2127,7 @@ function loteHtml(it){if(!it.lote||!it.lote.length)it.lote=[{a:0,h:0,c:1,u:""}];
   const dOf=r=>{const v=r.d||dd;return DS.find(x=>x[0]===v)||DS[0]};
   const VS=it.tipo==="vidrio",vSel=(r,i)=>`<select id="lt-${i}-v" class="cin" data-lote="${i}.v" aria-label="Vidrio fila ${i+1}"><option value="">${esc(vidrioDe(it.vidrio).nombre)}</option>${S.cfg.vidrios.filter(v=>v.id!==it.vidrio).map(v=>`<option value="${v.id}" ${r.v===v.id?"selected":""}>${esc(v.nombre)}</option>`).join("")}</select>`;
   return `<div class="lote${DS.length?" con-d":""}${VS?" con-v":""}"><div class="lote-r lote-h"><span>Ancho</span><span>Alto</span><span>Cant</span>${DS.length?"<span>Fija</span>":""}<span>${VS?"Vidrio":"Ubicación"}</span><span></span></div>
-   ${L.map((r,i)=>`<div class="lote-r">${VS?`<input id="lt-${i}-a" class="cin" inputmode="decimal" data-lote="${i}.a" value="${r.a?cm(r.a):""}" placeholder="cm" aria-label="Ancho ${i+1}">`:`<div class="lote-a"><input id="lt-${i}-a" class="cin" inputmode="decimal" data-lote="${i}.a" value="${r.a?cm(r.a):""}" placeholder="arriba" aria-label="Ancho arriba ${i+1}"><input id="lt-${i}-ab" class="cin" inputmode="decimal" data-lote="${i}.ab" value="${r.ab>0?cm(r.ab):""}" placeholder="abajo" aria-label="Ancho abajo ${i+1} (si hay descuadre)"></div>`}
+   ${L.map((r,i)=>`<div class="lote-r">${VS?`<input id="lt-${i}-a" class="cin" inputmode="decimal" data-lote="${i}.a" value="${r.a?cm(r.a):""}" placeholder="cm" aria-label="Ancho ${i+1}">`:`<div class="lote-a"><input id="lt-${i}-a" class="cin" inputmode="decimal" data-lote="${i}.a" value="${r.a?cm(r.a):""}" placeholder="arriba" aria-label="Ancho arriba ${i+1}"><input id="lt-${i}-ab" class="cin" inputmode="decimal" data-lote="${i}.ab" value="${r.ab>0?cm(r.ab):r.a?cm(r.a):""}" placeholder="abajo" aria-label="Ancho abajo ${i+1} (si hay descuadre)"></div>`}
     ${it.tipo==="division"&&it.divModo!=="especial"?`<select id="lt-${i}-h" class="cin" data-lote="${i}.h" aria-label="Alto ${i+1}">${[1800,1900].map(v=>`<option value="${v/10}" ${(r.h||it.alto||1900)===v?"selected":""}>${v/10}</option>`).join("")}</select>`
      :`<input id="lt-${i}-h" class="cin" inputmode="decimal" data-lote="${i}.h" value="${r.h?cm(r.h):""}" placeholder="cm" aria-label="Alto ${i+1}">`}
     <input id="lt-${i}-c" class="cin" inputmode="numeric" data-lote="${i}.c" value="${r.c||1}" aria-label="Cantidad ${i+1}">
@@ -3486,7 +3486,10 @@ document.addEventListener("input",ev=>{
       const k=S.draft.items.length-1,pos=t.selectionStart;$("#vid-items").innerHTML=vidItemsHtml(S.draft,calcCot(S.draft.items,S.draft));const e=document.getElementById("vr-"+k+"-"+f);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(er){}}vidRefrescar();return}
     const it=S.draft.items[+ix];if(!it)return;if(val===null)delete it[f];else it[f]=val;if(f==="vidrio")S.ultVidrio=val;vidRefrescar();return}
   if(t.dataset.lote&&S.itemTmp?.lote){const [i,f]=t.dataset.lote.split("."),L=S.itemTmp.lote,r=L[+i];if(!r)return;
+    const prevA=r.a;
     r[f]=f==="u"||f==="v"?t.value:f==="i"?(t.value.trim()===""?"":Math.round(num(t.value))):f==="c"?Math.round(num(t.value)):Math.round(num(t.value)*10);
+    if(f==="a"&&(!(+r.ab>0)||+r.ab===+prevA)){r.ab=r.a;const e=$("#lt-"+i+"-ab");if(e)e.value=r.a>0?cm(r.a):""}
+    if(f==="ab"&&!(r.ab>0))r.ab=r.a;
     if(+i===L.length-1&&(r.a>0||r.h>0)){L.push({a:0,h:0,c:1,u:"",...(r.d?{d:r.d}:{}),...(r.v?{v:r.v}:{})});refreshSheet()}
     else{const e=$("#lote-res");if(e)e.innerHTML=loteRes(S.itemTmp);const g=$('[data-act="guardar-item"]');if(g)g.textContent="Agregar "+loteItems(S.itemTmp).length+" ítem(s) a la cotización"}return}
   if(t.dataset.pe&&S.itemTmp){const P=t.dataset.pe.split("."),g=P[0],f=P[P.length-1],i=P[1],it=S.itemTmp;let r=it;for(const k of P.slice(0,-1)){r=r?.[k];if(r==null)return}let v=t.value;
@@ -3494,6 +3497,9 @@ document.addEventListener("input",ev=>{
     if(f==="k"||(g==="pPer"&&f==="r")){refreshSheet();return}peResAll(it);const calc=$("#it-calc");if(calc)calc.innerHTML=calcHtml(it);const sk=$(".sheet .sketch");if(sk)sk.innerHTML=sketch(it);return}
   if(t.dataset.it&&S.itemTmp){const k=t.dataset.it;let v=t.type==="checkbox"?t.checked:t.value;
     if(k==="ancho"||k==="anchoAb"||k==="alto"||k==="ancho2"||k==="ancho3"||k==="fondo")v=Math.round(num(v)*10);else if(k==="cant"||k==="precioManual"||k==="instalacion"||k==="acero"||k==="vidrioTpl"||/^np\d$/.test(k))v=Math.round(num(v));else if(k==="recargo")v=num(v);
+    /* El ancho de abajo sigue al de arriba mientras no lo cambies (así se ve y no queda vacío) */
+    if(k==="ancho"){const prev=S.itemTmp.ancho,ab=+S.itemTmp.anchoAb||0;if(!ab||ab===prev){S.itemTmp.anchoAb=v;const e=$("#it-anchoab");if(e&&document.activeElement!==e)e.value=v>0?cm(v):""}}
+    if(k==="anchoAb"&&!(v>0))v=S.itemTmp.ancho||0;
     S.itemTmp[k]=v;const it=S.itemTmp;
     const calc=$("#it-calc");if(calc)calc.innerHTML=calcHtml(it);
     const sk=$(".sheet .sketch");if(sk)sk.innerHTML=sketch(it);if(it.tipo==="pesp")peResAll(it);const lr=$("#lote-res");if(lr&&it.loteOn)lr.innerHTML=loteRes(it);return}
