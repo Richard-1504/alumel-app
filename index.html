@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.0.0";
+const APP_VER="2.0.1";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -536,7 +536,7 @@ const DEFAULT_CFG = {
   chapas:[{nombre:"Chapa",precio:0}],chapasVen:[],
   escuadrasTxt:"2, 3, 5",
   rodamientos:{nylon:6000,abb:12000}, empaqueMl:2500, instalacion:60000, pasamanosRecargo:30, melamina:{colores:[{nombre:"Blanco",precio:0}],ancho:183,alto:244,precio:0,sierra:4,fondoAncho:183,fondoAlto:244,fondoPrecio:0,cantoFlex:0,cantoRigido:0},cocina:{naveDucha:28000,cobro:"tira",a15:90000,cobroA15:"metro",t78:0,cobroT78:"metro",maxPuertaInf:38,altoInf:80,escuadra:8,descPvc:3.7,bisagra:3000,manija:3000,empaque:2500,losero:30000,vidrioHueco:15000,recargo:30,maxPuerta:32,alto:61.5}, instalacionTipo:{division:200000}, division:{espesor:"8 mm",templadoM2:90000,especialM2:140000,accesorios:130000,paso:5,traslape:1,vidrios:[]},
-  divac:{perfiles:{cabezal:0,sillar:0,jamba:0},cobro:"tira",acr:[{ancho:120,alto:180,precio:0},{ancho:100,alto:180,precio:0}],accesorios:0,max:127}, redondeoVidrio:10, laminaVidrio:{ancho:330,alto:214},
+  divac:{perfiles:{cabezal:0,sillar:0,jamba:0,toallero:0},acc:{rodachina:0,manija:0,soporte:0},cobro:"tira",acr:[{ancho:120,alto:180,precio:0},{ancho:100,alto:180,precio:0}],accesorios:0,max:127}, redondeoVidrio:10, laminaVidrio:{ancho:330,alto:214},
   margen:0, redondeo:1000,
   barra:6000, sierra:4, sierra45:4, cobroInicio:1, cobroInicioVid:1, reciboInicio:1, vidrioMinM2:0,rolloEmpaque:100,instVid:{l1:0.4,l2:0.8,l3:1.2,v1:15000,v2:20000,v3:25000,v4:30000},
   desc:{
@@ -1078,7 +1078,8 @@ function despiece(it){if(it.tipo==="otro")return {perfiles:[],vidrios:[],tab:[],
     case"divac":{const m=divacMed(it),sis="División acrílico",pp=(n,r,l,c)=>{if(l>0&&c>0)P.push({nombre:n,ref:r,largo:Math.round(l),cant:c,sis})};
       pp("Cabezal ducha","cabezal",m.cab,1);pp("Sillar ducha","sillar",m.sil,1);pp("Jamba ducha","jamba",m.jamba,2);
       pp("Nave de ducha","naveDucha",m.W,4);pp("Nave de ducha","naveDucha",m.hf,2);pp("Nave de ducha","naveDucha",m.hc,2);
-      vid(m.aw,m.ahf,1,"fija · acrílico");vid(m.aw,m.ahc,1,"corrediza · acrílico");acc.push(["Kit accesorios división acrílico",1]);break}
+      pp("Barra toallero","toallero",m.W-80,2);
+      vid(m.aw,m.ahf,1,"fija · acrílico");vid(m.aw,m.ahc,1,"corrediza · acrílico");acc.push(["Rodachinas ducha",2,"rodachina"],["Manija ducha",1,"manija"],["Soportes barra toallero",2,"soporte"]);break}
     case"pasamanos":break;
   }
   const q=it.cant||1;
@@ -1175,7 +1176,7 @@ function calcCot(items,opts){opts=opts||{};
     if(it.tipo==="divac"){lin[i].vid=laminasAcr(acrRects(dp.vidrios,q)).reduce((a,l)=>a+l.n*l.precio,0);lin[i].m2=0}
     if(!dvs&&it.tipo!=="divac"&&vidrioPorLam(opts,vidrioDe(it.vidrio).id||it.vidrio)){const vv=vidrioDe(it.vidrio),key=vv.id||it.vidrio;for(const v of dp.vidrios)for(let k=0;k<v.cant*q;k++)(vpz[key]=vpz[key]||[]).push({i,w:v.ancho,h:v.alto,costo:redV(v.ancho)*redV(v.alto)/1e6*(+vv.m2||0)})}
     let acc=0;const A=(n,c,u)=>{if(!(c>0))return;acc+=c*u;const nm=n.replace(/ \(m\)$/,""),k=nm+"|"+u,d=accDet[k]=accDet[k]||{nombre:nm,metros:/\(m\)$/.test(n),unit:u,cant:0,valor:0};d.cant+=c*q;d.valor+=c*u*q};
-    if(dvs)A("Accesorios división",1,+cfg.division.accesorios||0);else if(it.tipo==="divac")A("Accesorios división acrílico",1,+cfg.divac?.accesorios||0);else if(cfg.accesorios[it.tipo])A("Otros accesorios "+(TIPOS[it.tipo]?.corto||it.tipo),1,+cfg.accesorios[it.tipo]||0);
+    if(dvs)A("Accesorios división",1,+cfg.division.accesorios||0);else if(it.tipo==="divac"){for(const [n,c,k] of dp.acc)if(k)A(n,c,+cfg.divac?.acc?.[k]||0);if(+cfg.divac?.accesorios>0)A("Otros accesorios división acrílico",1,+cfg.divac.accesorios)}else if(cfg.accesorios[it.tipo])A("Otros accesorios "+(TIPOS[it.tipo]?.corto||it.tipo),1,+cfg.accesorios[it.tipo]||0);
     if(ser){for(const [n,c,k] of dp.acc){if(k==="chapaV"){A(n,c,+chapaVenDe(it)?.precio||0);continue}if(n.startsWith("Rodamientos"))A(n+" "+TIPOS[it.tipo].corto,c,precioRod(it.tipo,it.rod));if(n.startsWith("Empaque"))A(n,c,+cfg.empaqueMl||0)}}
     if(pta){for(const [n,c,k] of dp.acc)if(k)A(n,c,precioAccIt(it,k))}
     if(it.tipo==="pesp"){for(const [n,c,k,pr] of dp.acc)A(n,c,k==="_libre"?+pr||0:precioAccIt(it,k))}
@@ -1734,7 +1735,7 @@ function faltanItem(it){if(!it||it.fuera||it.precioManual>0)return [];const F=ne
   else if(it.tipo==="vidrio"){if(z(vidrioDe(it.vidrio).m2))F.add("Vidrio "+vidrioDe(it.vidrio).nombre)}
   else if(it.tipo==="division"){const r=vidriosDivision(it);if(z(precioDivM2(r)))F.add(r.modo==="especial"?"Vidrio templado a la medida (m²)":"Vidrio templado (m²)");if(z(cfg.division.accesorios))F.add("Accesorios división")}
   else if(it.tipo==="divac"){const dv=cfg.divac||{};for(const p of dp.perfiles){const v=p.ref==="naveDucha"?cfg.cocina?.naveDucha:dv.perfiles?.[p.ref];if(z(v))F.add(p.nombre)}
-    for(const l of laminasAcr(acrRects(dp.vidrios)))if(z(l.precio))F.add("Lámina acrílico "+l.t);if(z(dv.accesorios))F.add("Accesorios división acrílico")}
+    for(const l of laminasAcr(acrRects(dp.vidrios)))if(z(l.precio))F.add("Lámina acrílico "+l.t);for(const [n,c,k] of dp.acc)if(k&&z(dv.acc?.[k]))F.add(n)}
   return [...F]}
 function faltanItems(items){const F=new Set();for(const it of items||[])faltanItem(it).forEach(x=>F.add(x));return [...F]}
 function seccionFalta(f){if(/melamina|fondo 3|Canto/i.test(f))return "aj-melamina";if(/^Vidrio templado/.test(f))return "aj-templados";
@@ -2193,7 +2194,7 @@ function ptaInfo(it,c){
 function divacInfo(it){const m=divacMed(it),mx=(+(S.cfg.divac?.max)||127)*10,lam=laminasAcr([{w:m.aw,h:m.ahf},{w:m.aw,h:m.ahc}]),row=(a,b)=>`<tr><td>${a}</td><td class="n"><b>${b}</b></td></tr>`;
   return `${m.Am>mx?`<div class="note" style="color:var(--bad)">Pasa del máximo de ${cm(mx)} cm para una división recta.</div>`:""}<table class="tbl"><tbody>
     ${row("Cabezal ducha (1)",cm(m.cab))}${row("Sillar ducha (1)",cm(m.sil))}${row("Jambas ducha (2)",cm(m.jamba))}
-    ${row("Nave fija",cm(m.W)+" × "+cm(m.hf))}${row("Nave corrediza",cm(m.W)+" × "+cm(m.hc))}
+    ${row("Nave fija",cm(m.W)+" × "+cm(m.hf))}${row("Nave corrediza",cm(m.W)+" × "+cm(m.hc))}${row("Barra toallero (2)",cm(m.W-80))}
     ${row("Acrílico fija",cm(m.aw)+" × "+cm(m.ahf))}${row("Acrílico corrediza",cm(m.aw)+" × "+cm(m.ahc))}
     ${row("Lámina de acrílico",lam.map(l=>l.n+" de "+l.t).join(" + "))}</tbody></table>`}
 function divInfo(it){const r=vidriosDivision(it),st=n=>n==null?"":` <span style="color:${n>0?"var(--ok)":"var(--bad)"}">(${n>0?n+" en stock":"sin stock"})</span>`;
@@ -2848,8 +2849,9 @@ function vAjustes(){
     :`<span class="small muted">Agrega las medidas estándar que manejas (ancho × alto) y cuántas tienes.</span>`}
    <span class="small muted">Al aprobar una cotización se descuentan del stock los vidrios estándar que usa; si cancelas la aprobación, se devuelven.</span>`)}
 
-  ${sec("aj-divac","Divisiones en aluminio y acrílico","Perfiles de ducha, láminas de acrílico y accesorios",`<div class="fgrid">${fld("da-cab","Cabezal ducha $/tira","divac.perfiles.cabezal",c.divac.perfiles.cabezal)}${fld("da-sil","Sillar ducha $/tira","divac.perfiles.sillar",c.divac.perfiles.sillar)}${fld("da-jam","Jamba ducha $/tira","divac.perfiles.jamba",c.divac.perfiles.jamba)}
-    ${c.divac.acr.map((l,i)=>fld("da-acr"+i,"Lámina acrílico "+l.ancho+"×"+l.alto+" $","divac.acr."+i+".precio",l.precio)).join("")}${fld("da-acc","Accesorios $/división","divac.accesorios",c.divac.accesorios)}${fld("da-max","Ancho máximo recta (cm)","divac.max",c.divac.max)}</div>
+  ${sec("aj-divac","Divisiones en aluminio y acrílico","Perfiles de ducha, láminas de acrílico y accesorios",`<div class="fgrid">${fld("da-cab","Cabezal ducha $/tira","divac.perfiles.cabezal",c.divac.perfiles.cabezal)}${fld("da-sil","Sillar ducha $/tira","divac.perfiles.sillar",c.divac.perfiles.sillar)}${fld("da-jam","Jamba ducha $/tira","divac.perfiles.jamba",c.divac.perfiles.jamba)}${fld("da-toa","Barra toallero $/tira","divac.perfiles.toallero",c.divac.perfiles.toallero)}
+    ${fld("da-rod","Rodachina ducha $/und","divac.acc.rodachina",c.divac.acc.rodachina)}${fld("da-man","Manija ducha $/und","divac.acc.manija",c.divac.acc.manija)}${fld("da-sop","Soporte toallero $/und","divac.acc.soporte",c.divac.acc.soporte)}
+    ${c.divac.acr.map((l,i)=>fld("da-acr"+i,"Lámina acrílico "+l.ancho+"×"+l.alto+" $","divac.acr."+i+".precio",l.precio)).join("")}${fld("da-acc","Otros accesorios $/división (opcional)","divac.accesorios",c.divac.accesorios)}${fld("da-max","Ancho máximo recta (cm)","divac.max",c.divac.max)}</div>
    <div class="small muted">La nave usa el mismo perfil y precio de «Nave de ducha» de Cocinas.</div>`)}
   ${sec("aj-accesorios","Accesorios","Rodamientos, empaques, chapas, bisagras, manijas y demás",`
    <h3>Ventanas</h3><div class="fgrid">
