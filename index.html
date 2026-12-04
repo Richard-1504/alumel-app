@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.1.0";
+const APP_VER="2.2.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -1036,8 +1036,10 @@ function despieceCocina(it,P,acc,T){const sis="Cocina",cc=S.cfg.cocina||{},dp=(+
   if(loseros)acc.push(["Losero",loseros,"losero"]);if(vidrios)acc.push(["Vidrios de entrepaño",vidrios,"vidrioHueco"]);
   acc.push(["Bisagras (par)",puertas,"bisagra"],["Manijas",puertas,"manija"],[empNom("u100"),Math.round(perim/10)/100,"emp:u100"],["Láminas de PVC marmolizado (piezas)",Object.values(pv).reduce((a,b)=>a+b,0)]);}
 /* División en aluminio y acrílico (recta): naves del mismo ancho; con descuadre se usa el ancho más grande */
-function divacMed(it){const Aa=+it.ancho||0,Ab=+it.anchoAb>0?+it.anchoAb:Aa,Am=Math.max(Aa,Ab),H=+it.alto||1800,W=Math.round((Am-10)/2+10),hf=H-40,hc=H-48;
-  return {Aa,Ab,Am,H,W,hf,hc,jamba:H-30,cab:Aa,sil:Ab-10,aw:W-37,ahf:hf-37,ahc:hc-37}}
+function divacLado(Aa,Ab0){Aa=+Aa||0;const Ab=+Ab0>0?+Ab0:Aa,Am=Math.max(Aa,Ab),W=Math.round((Am-10)/2+10);return {Aa,Ab,Am,W,cab:Aa,sil:Ab-10,aw:W-37}}
+/* En L (escuadra) son 2 divisiones rectas (2 naves fijas y 2 corredizas) que comparten las mismas 2 jambas. El alto máximo lo pone la lámina de acrílico (pieza = alto − 7,7 cm) */
+function divacMed(it){const H=+it.alto||1800,hf=H-40,hc=H-48,L=it.forma==="L",l1=divacLado(it.ancho,it.anchoAb),lados=[l1];if(L)lados.push(divacLado(it.anchoL2,it.anchoL2Ab));
+  return {...l1,H,hf,hc,jamba:H-30,ahf:hf-37,ahc:hc-37,L,lados,hMax:Math.max(...acrLams().map(l=>l.h))+77}}
 function acrLams(){const L=(S.cfg.divac?.acr||[]).filter(l=>+l.ancho>0&&+l.alto>0).map(l=>({w:+l.ancho*10,h:+l.alto*10,precio:+l.precio||0,t:cm(+l.ancho*10)+"x"+cm(+l.alto*10)}));return L.length?L:[{w:1200,h:1800,precio:0,t:"120x180"}]}
 /* Láminas de acrílico: las piezas van lado a lado (todas caben a lo alto); cada lámina usada se pasa a la más pequeña donde quepa */
 function laminasAcr(rects){const L=acrLams(),big=[...L].sort((a,b)=>b.w-a.w||b.h-a.h)[0],k=4,bins=[];
@@ -1081,11 +1083,13 @@ function despiece(it){if(it.tipo==="otro")return {perfiles:[],vidrios:[],tab:[],
     case"division":{const r=vidriosDivision(it);
       vid(r.fijo,H,1,"fijo · templado");vid(r.movil,H,1,"móvil · templado");acc.push(["Kit accesorios división",1]);break}
     case"divac":{const m=divacMed(it),sis="División acrílico",pp=(n,r,l,c)=>{if(l>0&&c>0)P.push({nombre:n,ref:r,largo:Math.round(l),cant:c,sis})};
-      pp("Cabezal ducha","cabezal",m.cab,1);pp("Sillar ducha","sillar",m.sil,1);pp("Jamba ducha","jamba",m.jamba,2);
-      pp("Nave de ducha","naveDucha",m.W,4);pp("Nave de ducha","naveDucha",m.hf,2);pp("Nave de ducha","naveDucha",m.hc,2);
-      pp("Barra toallero","toallero",m.W-80,2);
-      P.push({nombre:"A15",largo:Math.round(escAncho()*10),cant:8,ref:"a15",sis:"Escuadras"});  // cada nave es un marco de nave de ducha a 45° con 4 escuadras, como en cocinas
-      vid(m.aw,m.ahf,1,"fija · acrílico");vid(m.aw,m.ahc,1,"corrediza · acrílico");acc.push([empNom("u100"),Math.round(2*(m.aw+m.ahf)+2*(m.aw+m.ahc))/1000,"emp:u100"],["Rodachinas ducha",2,"rodachina"],["Manija ducha",1,"manija"],["Soportes barra toallero",2,"soporte"]);break}
+      const LL=m.lados.filter(l=>l.Aa>0),nl=LL.length;let emp=0;if(!nl)break;
+      pp("Jamba ducha","jamba",m.jamba,2);
+      LL.forEach((l,j)=>{const suf=m.L?" · lado "+(j+1):"";pp("Cabezal ducha","cabezal",l.cab,1);pp("Sillar ducha","sillar",l.sil,1);
+        pp("Nave de ducha","naveDucha",l.W,4);pp("Nave de ducha","naveDucha",m.hf,2);pp("Nave de ducha","naveDucha",m.hc,2);pp("Barra toallero","toallero",l.W-80,2);
+        vid(l.aw,m.ahf,1,"fija · acrílico"+suf);vid(l.aw,m.ahc,1,"corrediza · acrílico"+suf);emp+=2*(l.aw+m.ahf)+2*(l.aw+m.ahc)});
+      P.push({nombre:"A15",largo:Math.round(escAncho()*10),cant:8*nl,ref:"a15",sis:"Escuadras"});  // cada nave es un marco de nave de ducha a 45° con 4 escuadras, como en cocinas
+      acc.push([empNom("u100"),Math.round(emp)/1000,"emp:u100"],["Rodachinas ducha",2*nl,"rodachina"],["Manija ducha",nl,"manija"],["Soportes barra toallero",2*nl,"soporte"]);break}
     case"pasamanos":break;
   }
   const q=it.cant||1;
@@ -1296,7 +1300,7 @@ function tableroTxt(it){const tb=tableroPta(it);return TAB_NOM[tb.mat]+(tb.mat==
 const vidrioDivTxt=()=>"Vidrio templado "+(S.cfg.division?.espesor||"8 mm");
 /* Medida con nombre para el cliente: Ancho × Alto (en cocinas, los tramos van sumados) */
 const medidaLbl=(it,largo)=>{const t=medidaTxt(it);if(!t)return "";const i=t.lastIndexOf(" × ");return (largo?"Ancho ":"An ")+t.slice(0,i)+" × "+(largo?"Alto ":"Al ")+t.slice(i+3)+" cm"};
-const medidaTxt=it=>it.tipo==="pasamanos"||it.tipo==="otro"?"":esMel(it)?tramosCocina(it).map(cm).join(" + ")+" × "+cm(it.alto||0):it.tipo==="cocina"?tramosCocina(it).map(cm).join(" + ")+" × "+(esInf(it)?cm(it.alto||0):String(S.cfg.cocina?.alto||61.5).replace(".",",")):cm(it.ancho)+(dscIt(it)?"/"+cm(it.anchoAb):"")+" × "+cm(it.alto);
+const medidaTxt=it=>it.tipo==="divac"&&it.forma==="L"?cm(it.ancho)+(dscIt(it)?"/"+cm(it.anchoAb):"")+" + "+cm(it.anchoL2||0)+(+it.anchoL2Ab>0&&+it.anchoL2Ab!==+it.anchoL2?"/"+cm(it.anchoL2Ab):"")+" × "+cm(it.alto):it.tipo==="pasamanos"||it.tipo==="otro"?"":esMel(it)?tramosCocina(it).map(cm).join(" + ")+" × "+cm(it.alto||0):it.tipo==="cocina"?tramosCocina(it).map(cm).join(" + ")+" × "+(esInf(it)?cm(it.alto||0):String(S.cfg.cocina?.alto||61.5).replace(".",",")):cm(it.ancho)+(dscIt(it)?"/"+cm(it.anchoAb):"")+" × "+cm(it.alto);
 /* Descuadre: ancho de arriba (ancho) distinto al de abajo (anchoAb). Se fabrica con el menor */
 const dscIt=it=>+it.anchoAb>0&&+it.anchoAb!==+it.ancho&&!["cocina","pasamanos","vidrio"].includes(it.tipo);
 function detalleItem(it){if(it.tipo==="pasamanos"||it.tipo==="otro")return "";if(it.tipo==="vidrio")return "";
@@ -1311,7 +1315,7 @@ function describeItem(it){if(it.tipo==="otro")return String(it.desc||"").trim()|
   if(t?.puerta)return t.corto+(it.tipo==="p15"?" · nave "+(it.nave==="t244"?"T244":"T87"):"")+" · tablero "+tableroTxt(it);
   if(t?.serie)return t.corto+" · "+(it.naves||2)+" naves ("+distNombre(it)+")";
   if(it.tipo==="division")return "División en vidrio templado";
-  if(it.tipo==="divac")return "División en acrílico recta";
+  if(it.tipo==="divac")return "División en acrílico "+(it.forma==="L"?"en L (escuadra)":"recta");
   if(it.tipo==="vidrio")return "Vidrio "+vidrioDe(it.vidrio).nombre.replace(/^Vidrio /i,"");
   if(it.tipo==="pasamanos"){const d=(it.desc||"").trim();return !d?"Pasamanos":/^pasamanos/i.test(d)?d:"Pasamanos: "+d}
   return (t?.corto||it.tipo)+(it.tipo==="corrediza"?(" "+(it.hojas||2)+" hojas"):"")}
@@ -1476,7 +1480,7 @@ function miniatura(it){if(it.tipo==="otro")return "";try{const coc=it.tipo==="co
    <text x="${bx+bw/2}" y="${by+bh+13}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="${wl.length>9?7.5:9.5}" font-weight="600" fill="currentColor">${wl}</text>
    <text x="${bx+bw+8}" y="${by+bh/2+3.2}" font-family="IBM Plex Mono,monospace" font-size="9.5" font-weight="600" fill="currentColor">${hl}</text></svg>`}catch(e){return ""}}
 function sketch(it){if(it.tipo==="otro")return "";
-  const W=220,Hh=150,anS=it.tipo==="cocina"?tramosEf(it).reduce((a,t)=>a+t.A,0):it.ancho,ar=anS&&it.alto?anS/it.alto:1.4;let w=W,h=W/ar;if(h>Hh){h=Hh;w=Hh*ar}
+  const W=220,Hh=150,anS=it.tipo==="cocina"?tramosEf(it).reduce((a,t)=>a+t.A,0):it.tipo==="divac"&&it.forma==="L"?(+it.ancho||0)+(+it.anchoL2||0):it.ancho,ar=anS&&it.alto?anS/it.alto:1.4;let w=W,h=W/ar;if(h>Hh){h=Hh;w=Hh*ar}
   const dsc=dscIt(it),x=(260-w)/2,y=dsc?26:12,s='stroke="currentColor"';let inner="";
   const glass='fill="var(--glass)"';
   const n=it.tipo==="corrediza"||it.tipo==="division"?(it.hojas||2):1;
@@ -1486,10 +1490,13 @@ function sketch(it){if(it.tipo==="otro")return "";
     inner=`<rect x="${x+2}" y="${y+2}" width="${fw-4}" height="${h-4}" ${glass} ${s} stroke-width="1.5"/><text x="${x+fw/2}" y="${y+h/2}" ${tf}>Fijo</text><text x="${x+fw/2}" y="${y+h/2+14}" ${tf}>${cm(r.fijo)}</text>
     <rect x="${x+w-mw+2}" y="${y+6}" width="${mw-4}" height="${h-10}" ${glass} ${s} stroke-width="1.5" stroke-dasharray="5 3" fill-opacity=".8"/><text x="${x+w-mw/2}" y="${y+h/2+30}" ${tf}>Móvil</text><text x="${x+w-mw/2}" y="${y+h/2+44}" ${tf}>${cm(r.movil)}</text>
     <path d="M${x+w/2-14} ${y+20}h28m-6-5 6 5-6 5" fill="none" ${s} stroke-width="1.5"/>`}
-  else if(it.tipo==="divac"){const m=divacMed(it),sc=w/(m.Am||1),nw=Math.min(w/2+6,m.W*sc),tf='font-family="IBM Plex Mono,monospace" font-size="11" fill="currentColor" text-anchor="middle"';
-    inner=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" ${s} stroke-width="3"/><rect x="${x+3}" y="${y+4}" width="${nw-4}" height="${h-8}" ${glass} ${s} stroke-width="2.4" fill-opacity=".55"/><text x="${x+nw/2}" y="${y+h/2}" ${tf}>Fija</text>
-    <rect x="${x+w-nw+1}" y="${y+7}" width="${nw-4}" height="${h-12}" ${glass} ${s} stroke-width="2.4" stroke-dasharray="6 3" fill-opacity=".55"/><text x="${x+w-nw/2}" y="${y+h/2+30}" font-family="IBM Plex Mono,monospace" font-size="9" fill="currentColor" text-anchor="middle">Corrediza</text>
-    <path d="M${x+w/2-14} ${y+22}h28m-6-5 6 5-6 5" fill="none" ${s} stroke-width="1.5"/>`}
+  else if(it.tipo==="divac"){const m=divacMed(it),LL=m.lados.filter(l=>l.Aa>0),tot=LL.reduce((a,l)=>a+l.Am,0)||1,gap=LL.length>1?10:0;let x0=x;
+    const tf='font-family="IBM Plex Mono,monospace" font-size="11" fill="currentColor" text-anchor="middle"';
+    const una=(x,w,l)=>{const nw=Math.min(w/2+6,l.W*w/(l.Am||1));return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" ${s} stroke-width="3"/><rect x="${x+3}" y="${y+4}" width="${nw-4}" height="${h-8}" ${glass} ${s} stroke-width="2.4" fill-opacity=".55"/>${w>140?`<text x="${x+nw/2}" y="${y+h/2}" ${tf}>Fija</text>`:""}
+    <rect x="${x+w-nw+1}" y="${y+7}" width="${nw-4}" height="${h-12}" ${glass} ${s} stroke-width="2.4" stroke-dasharray="6 3" fill-opacity=".55"/>${w>140?`<text x="${x+w-nw/2}" y="${y+h/2+30}" font-family="IBM Plex Mono,monospace" font-size="9" fill="currentColor" text-anchor="middle">Corrediza</text>`:""}
+    <path d="M${x+w/2-14} ${y+22}h28m-6-5 6 5-6 5" fill="none" ${s} stroke-width="1.5"/>`};
+    if(!LL.length)LL.push(m.lados[0]);
+    LL.forEach((l,j)=>{const ww=(w-gap)*(l.Am||1)/tot*(LL.length>1?1:1)||w;inner+=una(x0,LL.length>1?ww:w,l);if(LL.length>1&&j===0)inner+=`<path d="M${x0+ww+gap/2} ${y-4}v${h+8}" ${s} stroke-width="1.5" stroke-dasharray="3 3"/>`;x0+=ww+gap})}
   else if(it.tipo==="corrediza"){const hw=w/n;for(let i=0;i<n;i++){inner+=`<rect x="${x+4+i*hw}" y="${y+4}" width="${hw-8}" height="${h-8}" ${glass} ${s} stroke-width="2"/>`}
     inner+=`<path d="M${x+w/2-14} ${y+h/2}h28m-6-5 6 5-6 5" fill="none" ${s} stroke-width="1.5"/>`}
   else if(it.tipo==="proyectante"){inner=`<rect x="${x+5}" y="${y+5}" width="${w-10}" height="${h-10}" ${glass} ${s} stroke-width="2"/><path d="M${x+5} ${y+h-5}L${x+w/2} ${y+5}L${x+w-5} ${y+h-5}" fill="none" ${s} stroke-dasharray="4 3"/>`}
@@ -1528,7 +1535,7 @@ function sketch(it){if(it.tipo==="otro")return "";
   const frame=it.tipo==="pasamanos"||it.tipo==="cocina"?"":`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" ${s} stroke-width="3"/>`;
   const nq=it.cant||1;
   return `<svg viewBox="0 0 260 ${h+(nq>1?62:44)+(dsc?14:0)}" width="260" style="color:var(--fg)"><defs><pattern id="rayado" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="1.2" opacity=".45"/></pattern></defs>${frame}${inner}${nq>1?`<text x="130" y="${y+h+40}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="13" font-weight="600" fill="currentColor">Cantidad: ${nq}</text>`:""}
-  ${dsc?`<text x="${x+w/2}" y="${y-8}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="var(--muted)">${cm(it.ancho)} cm</text>`:""}<text x="${x+w/2}" y="${y+h+18}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="var(--muted)">${it.tipo==="cocina"?tramosCocina(it).map(cm).join(" + "):cm(dsc?it.anchoAb:it.ancho||0)} cm</text>
+  ${dsc?`<text x="${x+w/2}" y="${y-8}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="var(--muted)">${cm(it.ancho)}${it.tipo==="divac"&&it.forma==="L"?" + "+cm(it.anchoL2||0):""} cm</text>`:""}<text x="${x+w/2}" y="${y+h+18}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="var(--muted)">${it.tipo==="cocina"?tramosCocina(it).map(cm).join(" + "):it.tipo==="divac"&&it.forma==="L"?cm(dsc?it.anchoAb:it.ancho||0)+" + "+cm(+it.anchoL2Ab||+it.anchoL2||0):cm(dsc?it.anchoAb:it.ancho||0)} cm</text>
   <text x="${x+w+6}" y="${y+h/2}" font-family="IBM Plex Mono,monospace" font-size="11" fill="var(--muted)" transform="rotate(90 ${x+w+6} ${y+h/2})" text-anchor="middle">${cm(it.alto||0)} cm</text></svg>`;
 }
 
@@ -2145,11 +2152,15 @@ function itemSheetHtml(){
   ${conHojas?`<div class="field"><label>Hojas</label><div class="seg">${[2,3,4].map(n=>`<button data-act="it-hojas" data-v="${n}" aria-pressed="${(it.hojas||2)===n}">${n} hojas</button>`).join("")}</div></div>`:""}
   ${puedeLote(it)&&it.loteOn?`<div class="field">
     ${it.tipo!=="vidrio"?`<span class="hint">Todas con la misma referencia, color, vidrio y mano de obra de esta pantalla. Escribe una medida por fila; la fila nueva aparece sola.${distsLote(it).length?" En <b>Fija</b> tocas para cambiar el lado de cada ventana (Izq / Der"+((it.naves||2)===2?" / Corr = ambas corredizas":"")+").":""}</span>`:""}</div>`:""}
+  ${it.tipo==="divac"?`<div class="field"><label>Forma</label><div class="seg">${[["recta","Recta"],["L","En L (escuadra)"]].map(([v,t])=>`<button data-act="it-forma" data-v="${v}" aria-pressed="${(it.forma||"recta")===v}" style="min-height:44px">${t}</button>`).join("")}</div></div>`:""}
+  ${it.tipo==="divac"&&it.forma==="L"&&!(it.loteOn&&puedeLote(it))?`<div class="small" style="font-weight:700;margin:4px 0 -4px">Lado 1</div>`:""}
   ${it.loteOn&&puedeLote(it)?loteHtml(it):it.tipo==="pesp"?pespCampos(it):it.tipo==="pasamanos"?pasaCampos(it):it.tipo==="cocina"?cocinaCampos(it):`  <div class="fgrid">
     <div class="dsc-g full"><div class="field dsc-a"><label for="it-ancho">Ancho${it.tipo==="vidrio"?"":" arriba"} (cm)</label><input id="it-ancho" inputmode="decimal" data-it="ancho" value="${cm(it.ancho)}"></div>
     ${it.tipo==="vidrio"?"":`<div class="field dsc-b"><label for="it-anchoab">Ancho abajo (cm)</label><input id="it-anchoab" inputmode="decimal" data-it="anchoAb" value="${+it.anchoAb>0?cm(it.anchoAb):it.ancho?cm(it.ancho):""}" placeholder="Igual (sin descuadre)"></div>`}
     ${it.tipo==="division"&&it.divModo!=="especial"?`<div class="field dsc-h"><label>Alto (cm)</label><div class="seg">${[1800,1900].map(v=>`<button data-act="it-alto" data-v="${v}" aria-pressed="${it.alto===v}" style="min-height:44px">${v/10}</button>`).join("")}</div></div>`
      :`<div class="field dsc-h"><label for="it-alto">Alto (cm)</label><input id="it-alto" inputmode="decimal" data-it="alto" value="${cm(it.alto)}"></div>`}</div>
+    ${it.tipo==="divac"&&it.forma==="L"?`<div class="small" style="font-weight:700;margin-top:2px">Lado 2 (el alto es el mismo)</div><div class="dsc-g full"><div class="field dsc-a"><label for="it-anchol2">Ancho arriba (cm)</label><input id="it-anchol2" inputmode="decimal" data-it="anchoL2" value="${it.anchoL2?cm(it.anchoL2):""}"></div>
+      <div class="field dsc-b"><label for="it-anchol2ab">Ancho abajo (cm)</label><input id="it-anchol2ab" inputmode="decimal" data-it="anchoL2Ab" value="${+it.anchoL2Ab>0?cm(it.anchoL2Ab):it.anchoL2?cm(it.anchoL2):""}" placeholder="Igual (sin descuadre)"></div></div>`:""}
     <div class="field"><label for="it-cant">Cantidad</label><input id="it-cant" inputmode="numeric" data-it="cant" value="${it.cant}"></div>
     ${it.tipo==="division"?"":`<div class="field"><label for="it-color">Color perfil</label><select id="it-color" data-it="color">${S.cfg.colores.map(c=>`<option ${c.nombre===it.color?"selected":""}>${esc(c.nombre)}</option>`).join("")}</select></div>`}
     ${TIPOS[it.tipo]?.puerta||it.tipo==="division"||it.tipo==="divac"?"":`<div class="field full"><label for="it-vidrio">Vidrio</label><select id="it-vidrio" data-it="vidrio">${S.cfg.vidrios.map(v=>`<option value="${v.id}" ${v.id===it.vidrio?"selected":""}>${esc(v.nombre)} · ${money(v.m2)}/m²</option>`).join("")}</select></div>`}
@@ -2165,7 +2176,7 @@ function itemSheetHtml(){
   ${it.loteOn&&puedeLote(it)?"":`<button class="btn block" data-act="dup-item">${S.itemIdx!=null?"Guardar y duplicar":"Agregar y hacer otro igual"}</button>`}`;
 }
 /* Varias medidas de la misma referencia en una sola pantalla */
-const puedeLote=it=>S.itemIdx==null&&!["pasamanos","cocina","pesp","otro"].includes(it.tipo);
+const puedeLote=it=>S.itemIdx==null&&!["pasamanos","cocina","pesp","otro"].includes(it.tipo)&&!(it.tipo==="divac"&&it.forma==="L");
 function loteItems(it){const base={...it};delete base.lote;delete base.loteOn;
   const dEst=it.tipo==="division"&&it.divModo!=="especial";
   return (it.lote||[]).map(r=>dEst&&!(r.h>0)&&r.a>0?{...r,h:it.alto===1800?1800:1900}:r).filter(r=>r.a>0&&r.h>0).map(r=>({...clone(base),ancho:r.a,alto:r.h,cant:Math.max(1,r.c||1),ubicacion:r.u||"",...(r.i!=null&&r.i!==""&&!isNaN(+r.i)?{instalacion:+r.i}:{}),...(r.v?{vidrio:r.v}:{}),...(r.ab>0&&r.ab!==r.a?{anchoAb:r.ab}:{}),...(r.d&&TIPOS[it.tipo]?.serie?{dist:r.d}:{})}))}
@@ -2212,12 +2223,18 @@ function ptaInfo(it,c){
     ...(tb.mat==="marmo"&&!(+pc.marmo.precio>0)?["Lámina marmolizado"]:[]),...(tb.mat==="cielo"&&!(+pc.cielo.precio>0)?["Tira cielorraso"]:[])])];
   if(falt.length)h+=`<div class="note">Sin precio en Ajustes → Puertas: ${esc(falt.join(", "))}.</div>`;
   return h}
-function divacInfo(it){const m=divacMed(it),mx=(+(S.cfg.divac?.max)||127)*10,lam=laminasAcr([{w:m.aw,h:m.ahf},{w:m.aw,h:m.ahc}]),row=(a,b)=>`<tr><td>${a}</td><td class="n"><b>${b}</b></td></tr>`;
-  return `${m.Am>mx?`<div class="note" style="color:var(--bad)">Pasa del máximo de ${cm(mx)} cm para una división recta.</div>`:""}<table class="tbl"><tbody>
-    ${row("Cabezal ducha (1)",cm(m.cab))}${row("Sillar ducha (1)",cm(m.sil))}${row("Jambas ducha (2)",cm(m.jamba))}
-    ${row("Nave fija",cm(m.W)+" × "+cm(m.hf))}${row("Nave corrediza",cm(m.W)+" × "+cm(m.hc))}${row("Barra toallero (2)",cm(m.W-80))}${row("Escuadras A15",8)}
-    ${row("Acrílico fija",cm(m.aw)+" × "+cm(m.ahf))}${row("Acrílico corrediza",cm(m.aw)+" × "+cm(m.ahc))}
-    ${row("Lámina de acrílico",lam.map(l=>l.n+" de "+l.t).join(" + "))}</tbody></table>`}
+function divacAvisos(it){const m=divacMed(it),mx=(+(S.cfg.divac?.max)||127)*10,A=[];
+  m.lados.forEach((l,j)=>{if(l.Am>mx)A.push(`${m.L?"El lado "+(j+1):"El ancho"} pasa del máximo de ${cm(mx)} cm.`)});
+  if(m.H>m.hMax)A.push(`Con ${cm(m.H)} cm de alto el acrílico de la fija mide ${cm(m.ahf)} cm y no cabe en la lámina de ${cm(m.hMax-77)} cm. El alto máximo es ${cm(m.hMax)} cm.`);
+  if(m.L&&!(+it.anchoL2>0))A.push("Falta el ancho del lado 2.");return A}
+function divacInfo(it){const m=divacMed(it),LL=m.lados.filter(l=>l.Aa>0),lam=laminasAcr(LL.flatMap(l=>[{w:l.aw,h:m.ahf},{w:l.aw,h:m.ahc}])),row=(a,b)=>`<tr><td>${a}</td><td class="n"><b>${b}</b></td></tr>`,av=divacAvisos(it);
+  return `${av.map(a=>`<div class="note" style="color:var(--bad)">${a}</div>`).join("")}<table class="tbl"><tbody>
+    ${row("Jambas ducha (2)",cm(m.jamba))}
+    ${LL.map((l,j)=>`${m.L?`<tr><td colspan="2" style="font-weight:700;padding-top:10px">Lado ${j+1} · ${cm(l.Aa)}${l.Ab!==l.Aa?"/"+cm(l.Ab):""} cm</td></tr>`:""}
+    ${row("Cabezal ducha (1)",cm(l.cab))}${row("Sillar ducha (1)",cm(l.sil))}
+    ${row("Nave fija",cm(l.W)+" × "+cm(m.hf))}${row("Nave corrediza",cm(l.W)+" × "+cm(m.hc))}${row("Barra toallero (2)",cm(l.W-80))}
+    ${row("Acrílico fija",cm(l.aw)+" × "+cm(m.ahf))}${row("Acrílico corrediza",cm(l.aw)+" × "+cm(m.ahc))}`).join("")}
+    ${row("Escuadras A15",8*LL.length)}${row("Lámina de acrílico",lam.map(l=>l.n+" de "+l.t).join(" + "))}</tbody></table>`}
 function divInfo(it){const r=vidriosDivision(it),st=n=>n==null?"":` <span style="color:${n>0?"var(--ok)":"var(--bad)"}">(${n>0?n+" en stock":"sin stock"})</span>`;
   let h=`<div class="small">${vidrioDivTxt()} ${r.modo==="especial"?"a la medida":"estándar"}: fijo ${cm(r.fijo)} × ${cm(it.alto)}${st(r.stockF)} · móvil ${cm(r.movil)} × ${cm(it.alto)}${st(r.stockM)} · traslape ${cm(r.traslape)} cm · ${money(precioDivM2(r))}/m²</div>`;
   if(r.aprobado6)h+=`<div class="note">Aprobaste usar estos de bodega: el móvil queda ${cm(r.dif)} cm más ancho que el fijo. <button class="btn sm" data-act="div6" data-v="0">Quitar aprobación</button></div>`;
@@ -3434,6 +3451,7 @@ document.addEventListener("click",async ev=>{
     case"vid-despiece":{const k=b.dataset.k,ctx=b.dataset.ctx;openSheet(()=>vidrioDespieceHtml(k,ctx));break}
     case"marmo-media":S.draft.marmoMedia=b.dataset.v==="1";render();break;
     case"it-alto":S.itemTmp.alto=+b.dataset.v;refreshSheet();break;
+    case"it-forma":S.itemTmp.forma=b.dataset.v;if(b.dataset.v==="L"&&S.itemTmp.loteOn){const r=(S.itemTmp.lote||[]).find(r=>+r.a>0);if(r){S.itemTmp.ancho=+r.a;S.itemTmp.anchoAb=+r.ab>0?+r.ab:+r.a;if(+r.h>0)S.itemTmp.alto=+r.h}S.itemTmp.loteOn=false}refreshSheet();break;
     case"it-lote":S.itemTmp.loteOn=b.dataset.v==="1";if(S.itemTmp.loteOn&&!S.itemTmp.lote?.length)S.itemTmp.lote=[...(S.itemTmp.ancho>0&&S.itemTmp.alto>0?[{a:S.itemTmp.ancho,h:S.itemTmp.alto,c:S.itemTmp.cant||1,u:S.itemTmp.ubicacion||""}]:[]),{a:0,h:0,c:1,u:""}];refreshSheet();break;
     case"ver-perfil":{const k=b.dataset.k,img=perfilDef(k);openSheet(()=>`<div class="sheet-h"><h2>${esc(k)}</h2><button class="btn sm" data-act="cerrar">Cerrar</button></div>
       <div style="display:flex;justify-content:center;padding:8px 0">${perfilIcon(k,160)}</div>
@@ -3560,10 +3578,12 @@ document.addEventListener("input",ev=>{
     if(f==="f"||f==="fa"||f==="fh")v=String(v).trim();else if(f==="l"||(g==="pVid"&&(f==="a"||f==="h")))v=Math.round(num(v)*10);else if(f==="a")v=+v;else if(f==="c")v=esFormC(v)?String(v).trim().toUpperCase():num(v);else if(f==="p")v=Math.round(num(v));r[f]=v;
     if(f==="k"||(g==="pPer"&&f==="r")){refreshSheet();return}peResAll(it);const calc=$("#it-calc");if(calc)calc.innerHTML=calcHtml(it);const sk=$(".sheet .sketch");if(sk)sk.innerHTML=sketch(it);return}
   if(t.dataset.it&&S.itemTmp){const k=t.dataset.it;let v=t.type==="checkbox"?t.checked:t.value;
-    if(k==="ancho"||k==="anchoAb"||k==="alto"||k==="ancho2"||k==="ancho3"||k==="fondo")v=Math.round(num(v)*10);else if(k==="cant"||k==="precioManual"||k==="instalacion"||k==="acero"||k==="vidrioTpl"||/^np\d$/.test(k))v=Math.round(num(v));else if(k==="recargo")v=num(v);
+    if(k==="ancho"||k==="anchoAb"||k==="anchoL2"||k==="anchoL2Ab"||k==="alto"||k==="ancho2"||k==="ancho3"||k==="fondo")v=Math.round(num(v)*10);else if(k==="cant"||k==="precioManual"||k==="instalacion"||k==="acero"||k==="vidrioTpl"||/^np\d$/.test(k))v=Math.round(num(v));else if(k==="recargo")v=num(v);
     /* El ancho de abajo sigue al de arriba mientras no lo cambies (así se ve y no queda vacío) */
     if(k==="ancho"){const prev=S.itemTmp.ancho,ab=+S.itemTmp.anchoAb||0;if(!ab||ab===prev){S.itemTmp.anchoAb=v;const e=$("#it-anchoab");if(e&&document.activeElement!==e)e.value=v>0?cm(v):""}}
     if(k==="anchoAb"&&!(v>0))v=S.itemTmp.ancho||0;
+    if(k==="anchoL2"){const prev=S.itemTmp.anchoL2,ab=+S.itemTmp.anchoL2Ab||0;if(!ab||ab===prev){S.itemTmp.anchoL2Ab=v;const e=$("#it-anchol2ab");if(e&&document.activeElement!==e)e.value=v>0?cm(v):""}}
+    if(k==="anchoL2Ab"&&!(v>0))v=S.itemTmp.anchoL2||0;
     S.itemTmp[k]=v;const it=S.itemTmp;
     const calc=$("#it-calc");if(calc)calc.innerHTML=calcHtml(it);
     const sk=$(".sheet .sketch");if(sk)sk.innerHTML=sketch(it);if(it.tipo==="pesp")peResAll(it);const lr=$("#lote-res");if(lr&&it.loteOn)lr.innerHTML=loteRes(it);return}
