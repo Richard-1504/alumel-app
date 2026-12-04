@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.3.0";
+const APP_VER="2.3.1";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -1102,7 +1102,7 @@ function despiece(it){if(it.tipo==="otro")return {perfiles:[],vidrios:[],tab:[],
       let nn=0;
       LL.forEach((l,j)=>{const suf=m.L?" · lado "+(j+1):"";pp("Cabezal ducha","cabezal",l.cab,1);pp("Sillar ducha","sillar",l.sil,1);
         for(const x of divacPiezas(l,m)){pp("Nave de ducha","naveDucha",x.w,2);pp("Nave de ducha","naveDucha",x.h,2);vid(x.aw,x.ah,1,x.rol+" · acrílico"+suf);emp+=2*(x.aw+x.ah);nn++}
-        pp("Barra toallero","toallero",l.Wf-80,1);pp("Barra toallero","toallero",l.Wc-80,1)});
+        pp("Barra toallero","toallero",l.Wc-80,2)});  // las 2 barras van en la corrediza
       P.push({nombre:"A15",largo:Math.round(escAncho()*10),cant:4*nn,ref:"a15",sis:"Escuadras"});  // cada nave es un marco de nave de ducha a 45° con 4 escuadras, como en cocinas
       acc.push([empNom("u100"),Math.round(emp)/1000,"emp:u100"],["Rodachinas ducha",2*nl,"rodachina"],["Manija ducha",nl,"manija"],["Soportes barra toallero",2*nl,"soporte"]);break}
     case"pasamanos":break;
@@ -2246,7 +2246,7 @@ function divacInfo(it){const m=divacMed(it),LL=m.lados.filter(l=>l.Aa>0),row=(a,
     ${row("Jambas ducha (2)",cm(m.jamba))}
     ${LL.map((l,j)=>`${m.L?`<tr><td colspan="2" style="font-weight:700;padding-top:10px">Lado ${j+1} · ${cm(l.Aa)}${l.Ab!==l.Aa?"/"+cm(l.Ab):""} cm</td></tr>`:""}
     ${row("Cabezal ducha (1)",cm(l.cab))}${row("Sillar ducha (1)",cm(l.sil))}
-    ${divacPiezas(l,m).map(x=>row(x.n,cm(x.w)+" × "+cm(x.h))).join("")}${l.Wf===l.Wc?row("Barra toallero (2)",cm(l.Wf-80)):row("Barra toallero fija / corrediza",cm(l.Wf-80)+" / "+cm(l.Wc-80))}
+    ${divacPiezas(l,m).map(x=>row(x.n,cm(x.w)+" × "+cm(x.h))).join("")}${row("Barra toallero (2, en la corrediza)",cm(l.Wc-80))}
     ${divacPiezas(l,m).map(x=>row("Acrílico "+x.rol,cm(x.aw)+" × "+cm(x.ah))).join("")}<tr><td colspan="2" class="small">Acrílico: <b>${esc(acrCobroLado(divacPiezas(l,m).map(p=>({w:p.aw,h:p.ah}))).txt)}</b></td></tr>
     <tr><td colspan="2" class="small muted">${l.Am<=u1?`Hasta ${cm(u1)} cm el acrílico sale de una sola lámina.`:l.Am<=mx?`Entre ${cm(u1)} y ${cm(mx)} cm van 2 naves en 2 láminas; el acrílico se cobra de 10 en 10 cm.`:`Pasa de ${cm(mx)} cm: lleva nave fija adicional y la corrediza queda de ${cm(l.Wc)} cm.`}</td></tr>`).join("")}
     ${row("Escuadras A15",4*LL.reduce((a,l)=>a+divacPiezas(l,m).length,0))}</tbody></table>`}
