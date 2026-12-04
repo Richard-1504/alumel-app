@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.4.0";
+const APP_VER="2.4.1";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -1498,7 +1498,32 @@ function miniatura(it){if(it.tipo==="otro")return "";try{const coc=it.tipo==="co
    <g opacity=".75"><path d="M${bx} ${by+bh+4}H${bx+bw}M${bx} ${by+bh+2}v4M${bx+bw} ${by+bh+2}v4" ${c} fill="none"/><path d="M${bx+bw+4} ${by}V${by+bh}M${bx+bw+2} ${by}h4M${bx+bw+2} ${by+bh}h4" ${c} fill="none"/></g>
    <text x="${bx+bw/2}" y="${by+bh+13}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="${wl.length>9?7.5:9.5}" font-weight="600" fill="currentColor">${wl}</text>
    <text x="${bx+bw+8}" y="${by+bh/2+3.2}" font-family="IBM Plex Mono,monospace" font-size="9.5" font-weight="600" fill="currentColor">${hl}</text></svg>`}catch(e){return ""}}
-function sketch(it){if(it.tipo==="otro")return "";
+/* División en L vista en isométrico: las fijas contra las paredes y las corredizas se juntan en la esquina (90°) */
+function sketchDivacL(it){const m=divacMed(it),L=m.lados.map(l=>l.Aa>0?l:{...m.lados[0]}),H=m.H,c=Math.cos(Math.PI/6);
+  const A1=L[0].Am||1,A2=(L[1]||L[0]).Am||1,k=Math.min(232/((A1+A2)*c),190/(H+Math.max(A1,A2)*0.5)),cx=130-(A2-A1)*c*k/2,by=16+H*k+Math.max(A1,A2)*0.5*k;
+  const P=(j,u,v,z)=>{/* u: a lo largo del lado 1, v: a lo largo del lado 2 */return [cx+(v-u)*c*k,by-(u+v)*0.5*k-z*k]},Q=(j,u,z)=>j?P(j,0,u,z):P(j,u,0,z),pt=a=>a.map(n=>n.toFixed(1)).join(",");
+  const quad=(j,a,b,z0,z1,at)=>`<polygon points="${[Q(j,a,z0),Q(j,b,z0),Q(j,b,z1),Q(j,a,z1)].map(pt).join(" ")}" ${at}/>`,line=(p1,p2,at)=>`<line x1="${p1[0].toFixed(1)}" y1="${p1[1].toFixed(1)}" x2="${p2[0].toFixed(1)}" y2="${p2[1].toFixed(1)}" ${at}/>`;
+  const s='stroke="currentColor"',gl='fill="var(--glass)" fill-opacity=".55"',tf='font-family="IBM Plex Mono,monospace" font-size="10" fill="var(--muted)" text-anchor="middle"';let o="";
+  /* paredes y piso */
+  o+=`<polygon points="${[P(0,A1,0,0),P(0,A1,A2,0),P(0,A1,A2,H),P(0,A1,0,H)].map(pt).join(" ")}" fill="currentColor" fill-opacity=".07" ${s} stroke-opacity=".25"/>`;
+  o+=`<polygon points="${[P(1,0,A2,0),P(1,A1,A2,0),P(1,A1,A2,H),P(1,0,A2,H)].map(pt).join(" ")}" fill="currentColor" fill-opacity=".1" ${s} stroke-opacity=".25"/>`;
+  o+=`<polygon points="${[P(0,0,0,0),P(0,A1,0,0),P(0,A1,A2,0),P(0,0,A2,0)].map(pt).join(" ")}" fill="currentColor" fill-opacity=".04" ${s} stroke-opacity=".2" stroke-dasharray="3 3"/>`;
+  const fij=[],cor=[];
+  [0,1].forEach(j=>{const l=L[j]||L[0],Am=l.Am||1,zb=H*0.02,zt=H*0.98;
+    if(l.We>0)fij.push(quad(j,Am-l.We,Am-6,zb,zt,`${gl} ${s} stroke-width="1.6"`));
+    fij.push(quad(j,Am-l.We-l.Wf,Am-l.We-(l.We>0?0:6),zb,zt,`${gl} ${s} stroke-width="1.6"`));
+    const cz0=H*0.025,cz1=H*0.975,b0=40,b1=l.Wc-40;
+    cor.push(quad(j,4,l.Wc,cz0,cz1,`${gl} ${s} stroke-width="1.6" stroke-dasharray="5 3"`)+
+      [0.47,0.53].map(f=>line(Q(j,b0,H*f),Q(j,b1,H*f),`${s} stroke-width="2.6" stroke-linecap="round"`)).join(""));
+    /* cabezal, sillar y jamba */
+    o+="";});
+  o+=fij.join("")+cor.join("");
+  [0,1].forEach(j=>{const Am=(L[j]||L[0]).Am||1;o+=line(Q(j,0,H),Q(j,Am,H),`${s} stroke-width="3" stroke-linecap="round"`)+line(Q(j,0,0),Q(j,Am,0),`${s} stroke-width="3" stroke-linecap="round"`)+line(Q(j,Am,0),Q(j,Am,H),`${s} stroke-width="3"`);
+    const md=Q(j,Am/2,0);o+=`<text x="${(md[0]+(j?14:-14)).toFixed(1)}" y="${(md[1]+16).toFixed(1)}" ${tf}>${cm(j?(L[1]||L[0]).Aa:L[0].Aa)} cm</text>`});
+  const top=P(0,0,0,H),bot=P(0,0,0,0);o+=line(top,bot,`${s} stroke-width="1" stroke-dasharray="2 3" stroke-opacity=".6"`)+`<text x="${(bot[0]).toFixed(1)}" y="${(bot[1]+14).toFixed(1)}" ${tf}>${cm(H)} alto</text>`;
+  const q=Math.max(1,+it.cant||1);
+  return `<svg viewBox="0 0 260 ${Math.ceil(by+(q>1?40:24))}" width="260" style="color:var(--fg)">${o}${q>1?`<text x="130" y="${(by+34).toFixed(0)}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="13" font-weight="600" fill="currentColor">Cantidad: ${q}</text>`:""}</svg>`}
+function sketch(it){if(it.tipo==="otro")return "";if(it.tipo==="divac"&&it.forma==="L"&&+it.ancho>0)return sketchDivacL(it);
   const W=220,Hh=150,anS=it.tipo==="cocina"?tramosEf(it).reduce((a,t)=>a+t.A,0):it.tipo==="divac"&&it.forma==="L"?(+it.ancho||0)+(+it.anchoL2||0):it.ancho,ar=anS&&it.alto?anS/it.alto:1.4;let w=W,h=W/ar;if(h>Hh){h=Hh;w=Hh*ar}
   const dsc=dscIt(it),x=(260-w)/2,y=dsc?26:12,s='stroke="currentColor"';let inner="";
   const glass='fill="var(--glass)"';
@@ -1513,7 +1538,8 @@ function sketch(it){if(it.tipo==="otro")return "";
     const tf='font-family="IBM Plex Mono,monospace" font-size="11" fill="currentColor" text-anchor="middle"';
     const una=(x,w,l)=>{const k=w/(l.Am||1),ew=l.We*k,fw=l.Wf*k,nw=Math.min(w/2+6,l.Wc*k);return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" ${s} stroke-width="3"/>${ew>0?`<rect x="${x+3}" y="${y+4}" width="${Math.max(2,ew-2)}" height="${h-8}" ${glass} ${s} stroke-width="2.4" fill-opacity=".55"/>`:""}<rect x="${x+3+ew}" y="${y+4}" width="${fw-4}" height="${h-8}" ${glass} ${s} stroke-width="2.4" fill-opacity=".55"/>${w>140?`<text x="${x+ew+fw/2}" y="${y+h/2}" ${tf}>Fija</text>`:""}
     <rect x="${x+w-nw+1}" y="${y+7}" width="${nw-4}" height="${h-12}" ${glass} ${s} stroke-width="2.4" stroke-dasharray="6 3" fill-opacity=".55"/>${w>140?`<text x="${x+w-nw/2}" y="${y+h/2+30}" font-family="IBM Plex Mono,monospace" font-size="9" fill="currentColor" text-anchor="middle">Corrediza</text>`:""}
-    <path d="M${x+w/2-14} ${y+22}h28m-6-5 6 5-6 5" fill="none" ${s} stroke-width="1.5"/>`};
+    <path d="M${x+w/2-14} ${y+22}h28m-6-5 6 5-6 5" fill="none" ${s} stroke-width="1.5"/>
+    ${(()=>{const bx=x+w-nw+1+40*k,bw=Math.max(6,(l.Wc-80)*k-4);return [-4,4].map(d=>`<line x1="${bx}" y1="${y+h/2+d}" x2="${bx+bw}" y2="${y+h/2+d}" ${s} stroke-width="2.6" stroke-linecap="round"/>`).join("")})()}`};
     if(!LL.length)LL.push(m.lados[0]);
     LL.forEach((l,j)=>{const ww=(w-gap)*(l.Am||1)/tot*(LL.length>1?1:1)||w;inner+=una(x0,LL.length>1?ww:w,l);if(LL.length>1&&j===0)inner+=`<path d="M${x0+ww+gap/2} ${y-4}v${h+8}" ${s} stroke-width="1.5" stroke-dasharray="3 3"/>`;x0+=ww+gap})}
   else if(it.tipo==="corrediza"){const hw=w/n;for(let i=0;i<n;i++){inner+=`<rect x="${x+4+i*hw}" y="${y+4}" width="${hw-8}" height="${h-8}" ${glass} ${s} stroke-width="2"/>`}
