@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mis deudas y cuentas</title>
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Deudas">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mut:light-dark(#5d5d59,#a3a39e);--con:light-dark(#d8d8d4,#33332f);--soft:light-dark(#f1f1ee,#232321);--acc:#ffe600;--neg:light-dark(#b42318,#ff8a7a);--pos:light-dark(#1d6b3a,#7fd49a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:960px;margin:0 auto;padding:0 max(4vw,14px)}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--ink);background:var(--bg);padding:0 16px;cursor:pointer;font-weight:600}
+button.pri{background:var(--ink);color:var(--bg)}button.ghost{border-color:transparent;background:transparent;text-decoration:underline}
+button.danger{border-color:var(--neg);color:var(--neg)}
+input,select{min-height:44px;border:1px solid var(--con);background:var(--bg);border-radius:10px;padding:0 12px;width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.neg{color:var(--neg)}.pos{color:var(--pos)}
+label{font-size:13px;color:var(--mut);display:block}
+.card{background:var(--soft);border-radius:14px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sec{padding:20px 0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{border-bottom:1px solid var(--con);padding:18px 0 22px}
+.top h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0 0 2px}
+.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.tot div{background:var(--soft);border-radius:12px;padding:12px 14px}
+.tot small{display:block;color:var(--mut);font-size:13px}
+.tot b{font-size:clamp(17px,4.4vw,26px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.neto{margin-top:10px;background:var(--acc);color:#111;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.neto b{font-size:clamp(22px,6vw,32px);font-variant-numeric:tabular-nums}
+.st{font-size:13px;margin-top:8px;display:flex;align-items:center;gap:6px;color:var(--mut)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mut);flex:none}.dot.ok{background:#1f9d55}.dot.wait{background:#e8a200}
+@media(max-width:520px){.tot{grid-template-columns:1fr}.tot div{display:flex;justify-content:space-between;align-items:baseline}}
+
+.acc{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--con);border-radius:0;padding:14px 4px;min-height:64px;background:transparent;font-weight:400}
+.acc .n{flex:1;font-weight:700;font-size:17px}.acc .n small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.acc .v{font-size:18px;font-weight:700}
+.empty{color:var(--mut);padding:18px 4px}
+
+.dh{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--ink);padding-bottom:14px}
+.dh h2{margin:0;font-size:clamp(26px,5vw,34px);line-height:1.1}
+.dh .big{font-size:clamp(28px,8vw,42px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1 1 140px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th{font-size:13px;color:var(--mut);font-weight:500;text-align:left;padding:8px 6px;border-bottom:1px solid var(--con)}
+td{padding:10px 6px;border-bottom:1px solid var(--con);vertical-align:top}
+tr.mv{cursor:pointer}tr.sel td{background:var(--soft)}
+td.d{color:var(--mut);font-size:14px;white-space:nowrap}
+@media(max-width:600px){table,thead,tbody,tr,td{display:block}thead{display:none}tr.mv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 4px;border-bottom:1px solid var(--con)}tr.sel{background:var(--soft)}td{border:0;padding:0}td.m{grid-column:2;grid-row:1}td.d{grid-column:1;grid-row:2}td.s{grid-column:2;grid-row:2;color:var(--mut);font-size:14px}td.s::before{content:"saldo "}}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;max-width:92vw;z-index:9;min-height:44px}
+.toast button{border-color:var(--bg);color:var(--bg);background:transparent}
+</style></head><body>
+
+<header class="top"><div class="wrap">
+  <h1>Mis deudas y cuentas</h1>
+  <div class="tot">
+    <div><small>Yo debo</small><b id="tDebo">$0</b></div>
+    <div><small>Me deben</small><b id="tMe">$0</b></div>
+    <div><small>Saldo propio</small><b id="tCaja">$0</b></div>
+  </div>
+  <div class="neto"><span>Neto (saldo + me deben − debo)</span><b id="tNeto">$0</b></div>
+  <div class="st"><span class="dot" id="dot"></span><span id="status">Cargando…</span></div>
+</div></header>
+
+<main class="wrap">
+<section class="sec" id="vLogin" hidden>
+  <form class="card" id="fLogin" style="max-width:420px">
+    <h2 style="margin:0 0 4px">Entrar</h2>
+    <p style="margin:0 0 12px;color:var(--mut)">Usa el mismo correo y clave de Alumel. Solo se pide una vez; después abre sin internet.</p>
+    <label for="lMail">Correo</label><input id="lMail" type="email" autocomplete="username" required>
+    <label for="lPass" style="margin-top:8px">Clave</label><input id="lPass" type="password" autocomplete="current-password" required>
+    <p id="lErr" class="neg" style="margin:8px 0 0"></p>
+    <button class="pri" style="margin-top:12px;width:100%">Entrar</button>
+  </form>
+</section>
+
+<section class="sec" id="vList" hidden>
+  <div class="bar" style="margin-bottom:12px">
+    <input id="q" type="search" placeholder="Buscar persona, empresa o proveedor" aria-label="Buscar" style="flex:1 1 200px;width:auto">
+    <button class="pri" id="bNew">+ Nueva cuenta</button>
+  </div>
+  <form class="card" id="fNew" hidden>
+    <div class="grid">
+      <div><label for="nNom">Nombre</label><input id="nNom" required placeholder="Ej. Macroaluminios"></div>
+      <div><label for="nTipo">Tipo</label><select id="nTipo"><option value="debo">Yo le debo</option><option value="medeben">Me debe</option><option value="caja">Saldo propio (banco, caja)</option></select></div>
+      <div><label for="nIni">Saldo inicial (opcional)</label><input id="nIni" inputmode="numeric" placeholder="0"></div>
+    </div>
+    <div class="bar" style="margin-top:12px"><button class="pri">Crear</button><button type="button" class="ghost" id="nCancel">Cancelar</button></div>
+  </form>
+  <div id="list"></div>
+  <div class="card">
+    <b>Copias de seguridad</b>
+    <p style="margin:4px 0 10px;color:var(--mut);font-size:14px">Cada cambio se respalda solo en tu nube de Google (Firebase) cuando hay señal. Si además quieres un archivo en iCloud o Drive, usa el botón.</p>
+    <div class="bar">
+      <button id="bExport">Guardar copia en iCloud / Drive</button>
+      <button id="bImport">Restaurar desde archivo</button>
+      <button id="bCopyAll">Copiar resumen</button>
+      <input type="file" id="fileIn" accept=".json,application/json" hidden>
+    </div>
+    <p id="expInfo" style="margin:8px 0 0;font-size:13px;color:var(--mut)"></p>
+    <div class="bar" style="margin-top:8px"><button class="ghost" id="bOut" style="padding:0">Cerrar sesión</button></div>
+  </div>
+</section>
+
+<section class="sec" id="vDet" hidden>
+  <button class="ghost" id="bBack" style="padding:0">← Todas las cuentas</button>
+  <div class="dh"><div><h2 id="dNom"></h2><div id="dTipo" style="color:var(--mut)"></div></div><div style="text-align:right"><div id="dBalL" style="color:var(--mut);font-size:13px"></div><div class="big" id="dBal"></div></div></div>
+  <form class="card" id="fMov">
+    <div class="seg" role="group" aria-label="Tipo de movimiento"><button type="button" id="sUp"></button><button type="button" id="sDn"></button></div>
+    <div class="grid" style="margin-top:10px">
+      <div><label for="mMonto">Monto</label><input id="mMonto" inputmode="numeric" required placeholder="1.777.400"></div>
+      <div><label for="mCon">Concepto</label><input id="mCon" placeholder="Ej. abono desde Nequi"></div>
+      <div><label for="mFec">Fecha</label><input id="mFec" type="date"></div>
+    </div>
+    <div class="bar" style="margin-top:12px"><button class="pri" id="mOk">Agregar</button><button type="button" class="danger" id="mDel" hidden>Eliminar movimiento</button><button type="button" class="ghost" id="mCan" hidden>Cancelar</button></div>
+  </form>
+  <table><thead><tr><th>Concepto</th><th>Fecha</th><th class="num">Monto</th><th class="num">Saldo</th></tr></thead><tbody id="mvs"></tbody></table>
+  <p style="font-size:13px;color:var(--mut)">Toca un movimiento para corregirlo o borrarlo.</p>
+  <div class="card"><div class="grid">
+    <div><label for="eNom">Cambiar nombre</label><input id="eNom"></div>
+    <div><label for="eTipo">Tipo</label><select id="eTipo"><option value="debo">Yo le debo</option><option value="medeben">Me debe</option><option value="caja">Saldo propio (banco, caja)</option></select></div>
+  </div>
+  <div class="bar" style="margin-top:12px"><button id="eOk">Guardar cambios</button><button id="bCopy">Copiar como nota</button><button class="danger" id="eDel">Eliminar cuenta</button></div></div>
+</section>
+</main>
+<div id="toastBox"></div>
+
+<script src="../firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>{
+const COL="deudas";
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NF=new Intl.NumberFormat('es-CO',{maximumFractionDigits:0});
+const $$=n=>(n<0?'−$':'$')+NF.format(Math.abs(n));
+const parse=s=>parseInt(String(s).replace(/[^\d]/g,''),10)||0;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fdate=f=>f?f.split('-').reverse().join('/'):'';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const T={debo:{n:'Yo le debo',up:'Nueva deuda / cargo',dn:'Abono / pago',bal:'Le debo'},medeben:{n:'Me debe',up:'Le presté / fié',dn:'Me abonó',bal:'Me debe'},caja:{n:'Saldo propio',up:'Entrada',dn:'Salida',bal:'Saldo'}};
+const bal=c=>(c.movs||[]).reduce((a,m)=>a+m.m,0);
+
+let db=null,auth=null,unsub=null,cuentas=[],cur=null,up=true,editId=null,meta={pend:false,cache:true},view='cargando';
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+
+function setStatus(){
+  const d=$('#dot'),s=$('#status');
+  if(!db){d.className='dot';s.textContent='Sin conexión a la nube';return}
+  if(meta.pend){d.className='dot wait';s.textContent=navigator.onLine?'Subiendo cambios a la nube…':'Sin señal: cambios guardados en el teléfono, se respaldan al volver la señal'}
+  else if(meta.cache&&!navigator.onLine){d.className='dot';s.textContent='Sin señal · todo está respaldado hasta el último cambio'}
+  else{d.className='dot ok';s.textContent='Respaldado en la nube'}
+}
+addEventListener('online',setStatus);addEventListener('offline',setStatus);
+
+function toast(msg,undo){
+  const box=$('#toastBox');box.innerHTML='<div class="toast"><span>'+esc(msg)+'</span>'+(undo?'<button id="tUndo">Deshacer</button>':'')+'</div>';
+  if(undo)$('#tUndo').onclick=()=>{box.innerHTML='';undo()};
+  clearTimeout(toast.t);toast.t=setTimeout(()=>box.innerHTML='',6000);
+}
+const clean=c=>({nombre:c.nombre,tipo:c.tipo,creado:c.creado||Date.now(),movs:c.movs||[]});
+const put=c=>db.collection(COL).doc(c.id).set(clean(c)).catch(e=>toast('No se pudo guardar: '+e.message));
+const del=id=>db.collection(COL).doc(id).delete().catch(e=>toast('No se pudo borrar: '+e.message));
+const get=id=>cuentas.find(x=>x.id===id);
+
+function totals(){
+  let d=0,m=0,c=0;cuentas.forEach(x=>{const b=bal(x);if(x.tipo==='debo')d+=b;else if(x.tipo==='medeben')m+=b;else c+=b});
+  $('#tDebo').textContent=$$(d);$('#tMe').textContent=$$(m);$('#tCaja').textContent=$$(c);$('#tNeto').textContent=$$(c+m-d);
+}
+function renderList(){
+  const q=$('#q').value.trim().toLowerCase();
+  const xs=cuentas.filter(c=>c.nombre.toLowerCase().includes(q));
+  $('#list').innerHTML=xs.length?xs.map(c=>{const b=bal(c),cls=c.tipo==='debo'&&b>0?'neg':c.tipo==='medeben'&&b>0?'pos':'';
+    return '<button class="acc" data-id="'+esc(c.id)+'"><span class="n">'+esc(c.nombre)+'<small>'+T[c.tipo].n+' · '+c.movs.length+' movimientos</small></span><span class="v num '+cls+'">'+$$(b)+'</span></button>'}).join('')
+    :'<div class="empty">'+(cuentas.length?'Ninguna cuenta coincide con la búsqueda.':'Aún no hay cuentas. Crea la primera con “Nueva cuenta” o usa “Restaurar desde archivo”.')+'</div>';
+  const le=+ls.get('deudas-ultimo-archivo')||0;
+  $('#expInfo').textContent=le?'Último archivo guardado: '+new Date(le).toLocaleDateString('es-CO'):'Aún no has guardado un archivo de copia.';
+}
+function renderDet(){
+  const c=get(cur);if(!c){cur=null;return show()}
+  const t=T[c.tipo]||T.debo;
+  $('#dNom').textContent=c.nombre;$('#dTipo').textContent=t.n;$('#dBalL').textContent=t.bal;$('#dBal').textContent=$$(bal(c));
+  $('#sUp').textContent='+ '+t.up;$('#sDn').textContent='− '+t.dn;
+  $('#sUp').setAttribute('aria-pressed',up);$('#sDn').setAttribute('aria-pressed',!up);
+  let run=0;
+  $('#mvs').innerHTML=c.movs.length?c.movs.map(m=>{run+=m.m;
+    return '<tr class="mv'+(m.id===editId?' sel':'')+'" data-id="'+esc(m.id)+'"><td class="c">'+esc(m.d||'Sin concepto')+'</td><td class="d">'+esc(fdate(m.f))+'</td><td class="m num '+(m.m<0?'pos':'')+'">'+(m.m<0?'− ':'+ ')+'$'+NF.format(Math.abs(m.m))+'</td><td class="s num">'+$$(run)+'</td></tr>'}).join('')
+    :'<tr><td colspan="4" class="empty">Sin movimientos todavía.</td></tr>';
+}
+function render(){totals();setStatus();if(view==='app'){if(cur)renderDet();else renderList()}}
+function show(){
+  $('#vLogin').hidden=view!=='login';$('#vList').hidden=!(view==='app'&&!cur);$('#vDet').hidden=!(view==='app'&&cur);
+  if(view==='app'&&cur){const c=get(cur);$('#eNom').value=c.nombre;$('#eTipo').value=c.tipo;resetMov()}
+  render();window.scrollTo(0,0);
+}
+function resetMov(){editId=null;up=true;$('#mMonto').value='';$('#mCon').value='';$('#mFec').value=today();$('#mOk').textContent='Agregar';$('#mDel').hidden=$('#mCan').hidden=true}
+
+// ----- Firebase -----
+async function iniciar(){
+  const cfg=window.ALUMEL_FIREBASE;
+  if(!window.firebase||!cfg){$('#status').textContent='No se pudo cargar. Ábrela una vez con internet.';return}
+  firebase.initializeApp(cfg);db=firebase.firestore();
+  try{await db.enablePersistence({synchronizeTabs:true})}catch(e){}
+  auth=firebase.auth();
+  auth.onAuthStateChanged(u=>{
+    if(unsub){unsub();unsub=null}
+    if(!u){view='login';cuentas=[];show();return}
+    view='app';show();
+    unsub=db.collection(COL).onSnapshot({includeMetadataChanges:true},snap=>{
+      meta={pend:snap.metadata.hasPendingWrites,cache:snap.metadata.fromCache};
+      cuentas=snap.docs.map(d=>({...d.data(),id:d.id,movs:d.data().movs||[]})).sort((a,b)=>(a.creado||0)-(b.creado||0));
+      if(cur&&!get(cur)){cur=null;show()}else render();
+    },e=>{$('#status').textContent=e.code==='permission-denied'?'Este correo no tiene permiso.':'Error: '+e.message});
+  });
+}
+$('#fLogin').onsubmit=async e=>{e.preventDefault();$('#lErr').textContent='';
+  try{await auth.signInWithEmailAndPassword($('#lMail').value.trim(),$('#lPass').value)}
+  catch(er){$('#lErr').textContent=({'auth/invalid-credential':'Correo o clave incorrectos.','auth/wrong-password':'Correo o clave incorrectos.','auth/network-request-failed':'Sin internet. La primera vez necesitas conexión.','auth/too-many-requests':'Demasiados intentos. Espera unos minutos.'})[er.code]||er.message}};
+$('#bOut').onclick=()=>auth&&auth.signOut();
+
+// ----- Acciones -----
+$('#q').oninput=renderList;
+$('#bNew').onclick=()=>{$('#fNew').hidden=false;$('#nNom').focus()};
+$('#nCancel').onclick=()=>{$('#fNew').hidden=true};
+$('#fNew').onsubmit=e=>{e.preventDefault();const n=$('#nNom').value.trim();if(!n)return;
+  const c={id:uid(),nombre:n,tipo:$('#nTipo').value,creado:Date.now(),movs:[]};const i=parse($('#nIni').value);
+  if(i)c.movs.push({id:uid(),f:today(),d:'Saldo inicial',m:i});
+  cuentas.push(c);put(c);$('#fNew').reset();$('#fNew').hidden=true;cur=c.id;show()};
+$('#list').onclick=e=>{const b=e.target.closest('.acc');if(b){cur=b.dataset.id;show()}};
+$('#bBack').onclick=()=>{cur=null;show()};
+$('#sUp').onclick=()=>{up=true;renderDet()};$('#sDn').onclick=()=>{up=false;renderDet()};
+$('#fMov').onsubmit=e=>{e.preventDefault();const v=parse($('#mMonto').value);if(!v){$('#mMonto').focus();return}
+  const c=get(cur),mv={f:$('#mFec').value,d:$('#mCon').value.trim(),m:up?v:-v};
+  if(editId)Object.assign(c.movs.find(m=>m.id===editId),mv);else c.movs.push({id:uid(),...mv});
+  resetMov();put(c);renderDet();totals();toast('Nuevo saldo: '+$$(bal(c)))};
+$('#mvs').onclick=e=>{const r=e.target.closest('tr.mv');if(!r)return;const m=get(cur).movs.find(x=>x.id===r.dataset.id);
+  editId=m.id;up=m.m>=0;$('#mMonto').value=NF.format(Math.abs(m.m));$('#mCon').value=m.d;$('#mFec').value=m.f;
+  $('#mOk').textContent='Actualizar';$('#mDel').hidden=$('#mCan').hidden=false;renderDet();$('#fMov').scrollIntoView({behavior:'smooth',block:'center'})};
+$('#mCan').onclick=()=>{resetMov();renderDet()};
+$('#mDel').onclick=()=>{const c=get(cur),antes=JSON.parse(JSON.stringify(c));c.movs=c.movs.filter(m=>m.id!==editId);resetMov();put(c);renderDet();totals();toast('Movimiento eliminado',()=>put(antes))};
+$('#eOk').onclick=()=>{const c=get(cur),n=$('#eNom').value.trim();if(n)c.nombre=n;c.tipo=$('#eTipo').value;put(c);renderDet();toast('Cambios guardados')};
+$('#eDel').onclick=()=>{const b=$('#eDel');if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toca otra vez para eliminar';setTimeout(()=>{delete b.dataset.ok;b.textContent='Eliminar cuenta'},4000);return}
+  const antes=JSON.parse(JSON.stringify(get(cur)));delete b.dataset.ok;b.textContent='Eliminar cuenta';del(cur);cur=null;show();toast('Cuenta eliminada',()=>put(antes))};
+
+const note=c=>{return c.nombre+'\n'+c.movs.map(m=>(m.m<0?'-':'+')+NF.format(Math.abs(m.m))+' '+(m.d||'')+(m.f?' '+fdate(m.f):'')).join('\n')+'\n'+T[c.tipo].bal+': '+$$(bal(c))};
+const copy=t=>navigator.clipboard.writeText(t).then(()=>toast('Copiado'),()=>toast('No se pudo copiar'));
+$('#bCopy').onclick=()=>copy(note(get(cur)));
+$('#bCopyAll').onclick=()=>copy(cuentas.map(c=>c.nombre+': '+$$(bal(c))+' ('+T[c.tipo].n.toLowerCase()+')').join('\n')+'\nNeto: '+$('#tNeto').textContent);
+
+// ----- Archivo de copia (iCloud / Drive) -----
+$('#bExport').onclick=async()=>{
+  const data=JSON.stringify({app:'deudas',v:1,fecha:new Date().toISOString(),cuentas:cuentas.map(c=>({id:c.id,...clean(c)}))},null,1);
+  const name='deudas-respaldo-'+today()+'.json',file=new File([data],name,{type:'application/json'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name})}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+    ls.set('deudas-ultimo-archivo',Date.now());renderList();
+  }catch(e){if(e.name!=='AbortError')toast('No se pudo guardar el archivo')}
+};
+let pendImport=null;
+$('#bImport').onclick=()=>{if(pendImport)return aplicarImport();$('#fileIn').click()};
+$('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());if(!Array.isArray(j.cuentas))throw 0;
+    pendImport=j.cuentas.filter(c=>c&&c.nombre&&T[c.tipo]&&Array.isArray(c.movs));
+    $('#bImport').textContent='Toca para reemplazar todo con '+pendImport.length+' cuentas';
+    setTimeout(()=>{pendImport=null;$('#bImport').textContent='Restaurar desde archivo'},8000);
+  }catch(er){toast('Ese archivo no es una copia válida')}};
+function aplicarImport(){const xs=pendImport;pendImport=null;$('#bImport').textContent='Restaurar desde archivo';
+  const b=db.batch();cuentas.forEach(c=>b.delete(db.collection(COL).doc(c.id)));
+  xs.forEach(c=>b.set(db.collection(COL).doc(c.id||uid()),clean(c)));
+  b.commit().then(()=>toast('Copia restaurada'),e=>toast('No se pudo restaurar: '+e.message))}
+
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{}));
+iniciar();
+}</script>
+</body></html>
