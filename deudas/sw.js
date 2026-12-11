@@ -1,6 +1,6 @@
 // Deudas: guarda la app y sus librerías para que abra sin internet.
 // Sube VERSION cada vez que cambies index.html.
-const VERSION = "deudas-1.0.0";
+const VERSION = "deudas-1.1.0";
 const LOCAL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png", "../firebase-config.js"];
 const CDN = [
   "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js",

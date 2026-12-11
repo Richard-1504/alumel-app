@@ -32,7 +32,7 @@ label{font-size:13px;color:var(--mut);display:block}
 
 .top{border-bottom:1px solid var(--con);padding:18px 0 22px}
 .top h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0 0 2px}
-.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.tot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
 .tot div{background:var(--soft);border-radius:12px;padding:12px 14px}
 .tot small{display:block;color:var(--mut);font-size:13px}
 .tot b{font-size:clamp(17px,4.4vw,26px);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -40,7 +40,7 @@ label{font-size:13px;color:var(--mut);display:block}
 .neto b{font-size:clamp(22px,6vw,32px);font-variant-numeric:tabular-nums}
 .st{font-size:13px;margin-top:8px;display:flex;align-items:center;gap:6px;color:var(--mut)}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--mut);flex:none}.dot.ok{background:#1f9d55}.dot.wait{background:#e8a200}
-@media(max-width:520px){.tot{grid-template-columns:1fr}.tot div{display:flex;justify-content:space-between;align-items:baseline}}
+@media(max-width:760px){.tot{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.tot{grid-template-columns:1fr}.tot div{display:flex;justify-content:space-between;align-items:baseline}}
 
 .acc{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--con);border-radius:0;padding:14px 4px;min-height:64px;background:transparent;font-weight:400}
 .acc .n{flex:1;font-weight:700;font-size:17px}.acc .n small{display:block;font-weight:400;color:var(--mut);font-size:13px}
@@ -68,6 +68,7 @@ td.d{color:var(--mut);font-size:14px;white-space:nowrap}
     <div><small>Yo debo</small><b id="tDebo">$0</b></div>
     <div><small>Me deben</small><b id="tMe">$0</b></div>
     <div><small>Saldo propio</small><b id="tCaja">$0</b></div>
+    <div><small>Administro (no es mío)</small><b id="tAdm">$0</b></div>
   </div>
   <div class="neto"><span>Neto (saldo + me deben − debo)</span><b id="tNeto">$0</b></div>
   <div class="st"><span class="dot" id="dot"></span><span id="status">Cargando…</span></div>
@@ -93,7 +94,7 @@ td.d{color:var(--mut);font-size:14px;white-space:nowrap}
   <form class="card" id="fNew" hidden>
     <div class="grid">
       <div><label for="nNom">Nombre</label><input id="nNom" required placeholder="Ej. Macroaluminios"></div>
-      <div><label for="nTipo">Tipo</label><select id="nTipo"><option value="debo">Yo le debo</option><option value="medeben">Me debe</option><option value="caja">Saldo propio (banco, caja)</option></select></div>
+      <div><label for="nTipo">Tipo</label><select id="nTipo"><option value="debo">Yo le debo</option><option value="medeben">Me debe</option><option value="caja">Saldo propio (banco, caja)</option><option value="admin">Dinero que administro (de otra persona)</option></select></div>
       <div><label for="nIni">Saldo inicial (opcional)</label><input id="nIni" inputmode="numeric" placeholder="0"></div>
     </div>
     <div class="bar" style="margin-top:12px"><button class="pri">Crear</button><button type="button" class="ghost" id="nCancel">Cancelar</button></div>
@@ -125,11 +126,12 @@ td.d{color:var(--mut);font-size:14px;white-space:nowrap}
     </div>
     <div class="bar" style="margin-top:12px"><button class="pri" id="mOk">Agregar</button><button type="button" class="danger" id="mDel" hidden>Eliminar movimiento</button><button type="button" class="ghost" id="mCan" hidden>Cancelar</button></div>
   </form>
+  <p id="admHint" hidden style="font-size:14px;color:var(--mut);margin:0 0 8px">Esta plata no es tuya y no suma a tu neto. Si tomas prestado de aquí, anótalo como <b>salida</b> (“Préstamo a mí”) y anota la misma cifra como <b>nueva deuda</b> en una cuenta “Yo le debo” a su nombre. Al devolverla: <b>entrada</b> aquí y <b>abono</b> allá.</p>
   <table><thead><tr><th>Concepto</th><th>Fecha</th><th class="num">Monto</th><th class="num">Saldo</th></tr></thead><tbody id="mvs"></tbody></table>
   <p style="font-size:13px;color:var(--mut)">Toca un movimiento para corregirlo o borrarlo.</p>
   <div class="card"><div class="grid">
     <div><label for="eNom">Cambiar nombre</label><input id="eNom"></div>
-    <div><label for="eTipo">Tipo</label><select id="eTipo"><option value="debo">Yo le debo</option><option value="medeben">Me debe</option><option value="caja">Saldo propio (banco, caja)</option></select></div>
+    <div><label for="eTipo">Tipo</label><select id="eTipo"><option value="debo">Yo le debo</option><option value="medeben">Me debe</option><option value="caja">Saldo propio (banco, caja)</option><option value="admin">Dinero que administro (de otra persona)</option></select></div>
   </div>
   <div class="bar" style="margin-top:12px"><button id="eOk">Guardar cambios</button><button id="bCopy">Copiar como nota</button><button class="danger" id="eDel">Eliminar cuenta</button></div></div>
 </section>
@@ -151,7 +153,7 @@ const parse=s=>parseInt(String(s).replace(/[^\d]/g,''),10)||0;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fdate=f=>f?f.split('-').reverse().join('/'):'';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const T={debo:{n:'Yo le debo',up:'Nueva deuda / cargo',dn:'Abono / pago',bal:'Le debo'},medeben:{n:'Me debe',up:'Le presté / fié',dn:'Me abonó',bal:'Me debe'},caja:{n:'Saldo propio',up:'Entrada',dn:'Salida',bal:'Saldo'}};
+const T={debo:{n:'Yo le debo',up:'Nueva deuda / cargo',dn:'Abono / pago',bal:'Le debo'},medeben:{n:'Me debe',up:'Le presté / fié',dn:'Me abonó',bal:'Me debe'},caja:{n:'Saldo propio',up:'Entrada',dn:'Salida',bal:'Saldo'},admin:{n:'Dinero que administro',up:'Entrada',dn:'Salida',bal:'Fondos que tengo de él'}};
 const bal=c=>(c.movs||[]).reduce((a,m)=>a+m.m,0);
 
 let db=null,auth=null,unsub=null,cuentas=[],cur=null,up=true,editId=null,meta={pend:false,cache:true},view='cargando';
@@ -177,7 +179,7 @@ const del=id=>db.collection(COL).doc(id).delete().catch(e=>toast('No se pudo bor
 const get=id=>cuentas.find(x=>x.id===id);
 
 function totals(){
-  let d=0,m=0,c=0;cuentas.forEach(x=>{const b=bal(x);if(x.tipo==='debo')d+=b;else if(x.tipo==='medeben')m+=b;else c+=b});
+  let d=0,m=0,c=0,a=0;cuentas.forEach(x=>{const b=bal(x);if(x.tipo==='debo')d+=b;else if(x.tipo==='medeben')m+=b;else if(x.tipo==='admin')a+=b;else c+=b});$('#tAdm').textContent=$$(a);
   $('#tDebo').textContent=$$(d);$('#tMe').textContent=$$(m);$('#tCaja').textContent=$$(c);$('#tNeto').textContent=$$(c+m-d);
 }
 function renderList(){
@@ -192,7 +194,7 @@ function renderList(){
 function renderDet(){
   const c=get(cur);if(!c){cur=null;return show()}
   const t=T[c.tipo]||T.debo;
-  $('#dNom').textContent=c.nombre;$('#dTipo').textContent=t.n;$('#dBalL').textContent=t.bal;$('#dBal').textContent=$$(bal(c));
+  $('#dNom').textContent=c.nombre;$('#dTipo').textContent=t.n;$('#dBalL').textContent=t.bal;$('#admHint').hidden=c.tipo!=='admin';$('#dBal').textContent=$$(bal(c));
   $('#sUp').textContent='+ '+t.up;$('#sDn').textContent='− '+t.dn;
   $('#sUp').setAttribute('aria-pressed',up);$('#sDn').setAttribute('aria-pressed',!up);
   let run=0;
