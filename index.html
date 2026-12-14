@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.5.0";
+const APP_VER="2.6.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -882,7 +882,7 @@ function pespCampos(it){it.pPer=it.pPer||[{r:"",l:0,c:1,a:90}];it.pAcc=it.pAcc||
     <button class="btn sm" style="align-self:flex-start" data-act="pe-add" data-g="pVid">+ Agregar vidrio</button></div>
   <div class="fgrid">
     <div class="field full"><label for="it-inst">Mano de obra por unidad ($)</label><input id="it-inst" inputmode="numeric" data-it="instalacion" value="${it.instalacion??instDe(it.tipo)}"></div>
-    <div class="field full"><label for="it-ubic">Ubicación o descripción</label><input id="it-ubic" data-it="ubicacion" value="${esc(it.ubicacion)}" placeholder="Ej: Puerta principal con reja"></div></div>
+    <div class="field full"><label for="it-ubic">Ubicación o descripción</label><input id="it-ubic" data-it="ubicacion" value="${esc(it.ubicacion)}" placeholder="Ej: Puerta principal con reja"></div>${notaCampo(it)}</div>
   <details class="pe-tpl"><summary class="small" style="font-weight:600;cursor:pointer">Guardar como plantilla</summary>
    <div class="row" style="gap:6px;margin-top:6px"><input class="cin grow" id="tpl-nom" value="${esc(it.pNom||"")}" placeholder="Ej: Reja ventana barrote 1/2"><button class="btn sm pri" data-act="tpl-guardar">Guardar</button></div>
    <span class="hint">Guarda los perfiles, fórmulas, accesorios y vidrios (no las medidas). Se editan o borran en Ajustes → Plantillas.</span></details>`}
@@ -1830,13 +1830,17 @@ function valorDet(it){let c;try{c=calcCot([{...it,precioManual:0,fuera:false}])}
   h+=row("<b>Costo</b>","",base,"tot")+row("Ganancia y redondeo",base>0?"+"+nfm(Math.round((l.total/base-1)*1000)/10)+" %":"",l.total-base)+row("<b>Total</b>",q>1?"para "+q+" · "+money(l.total/q)+" c/u":"",l.total,"tot");
   return `<details class="ficha-cortes"><summary class="sec-t" style="cursor:pointer">Cuánto vale (detalle)</summary><div class="panel ipanel"><div class="tbl-wrap"><table><tbody>${h}</tbody></table></div>
     <div class="small muted" style="margin-top:6px">Calculado para este ítem solo. En la cotización las tiras se comparten con los demás ítems, así que el valor puede cambiar un poco.</div></div></details>`}
+/* Nota del ítem: por defecto sale en la cotización; se puede dejar solo interna (taller) */
+const notaCampo=it=>`<div class="field full"><label for="it-nota">Nota</label><textarea id="it-nota" data-it="nota" rows="2" placeholder="Ej: lleva película de seguridad, cliente pone la pared…">${esc(it.nota||"")}</textarea>
+  <button class="btn sm" data-act="it-notaint" aria-pressed="${!!it.notaInt}" style="justify-self:start;margin-top:6px">${it.notaInt?"✓ Solo interna (no sale en la cotización)":"Sale en la cotización · tocar para dejarla solo interna"}</button></div>`;
+const notaHtml=it=>it.nota?`<div class="small" style="margin-top:3px;white-space:pre-wrap"><b>Nota${it.notaInt?" interna":""}:</b> ${esc(it.nota)}</div>`:"";
 function itemFicha(ctx,i){const o=ctx==="__draft"?S.draft:obra(ctx),it=o?.items?.[i];if(!it)return;
   const dp=despiece(it),q=Math.max(1,+it.cant||1),L=letrasObra(o.items)[i]||[],calc=o.id&&o.calc?o.calc:calcCot(o.items),lin=calc.lineas?.[i];
   const P={};dp.perfiles.forEach(x=>{const k=x.nombre+"|"+x.largo+"|"+(x.ang||90);(P[k]=P[k]||{...x,cant:0}).cant+=x.cant});
   const per=Object.values(P).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es",{numeric:true})||b.largo-a.largo);
   const ed=!S.readonly&&(ctx==="__draft"||!!ctx);
   openSheet(()=>`<div class="sheet-h"><h2>${it.n?it.n+". ":""}${esc(describeItem(it))}</h2><button class="btn sm" data-act="cerrar">Cerrar</button></div>
-   <div class="small muted">${esc([medidaTxt(it)?medidaTxt(it)+" cm":"",detalleItem(it),"× "+q,L.length&&dp.vidrios.length?"ventana"+(L.length>1?"s ":" ")+L.join(", "):"",it.ubicacion||""].filter(Boolean).join(" · "))}</div>
+   <div class="small muted">${esc([medidaTxt(it)?medidaTxt(it)+" cm":"",detalleItem(it),"× "+q,L.length&&dp.vidrios.length?"ventana"+(L.length>1?"s ":" ")+L.join(", "):"",it.ubicacion||""].filter(Boolean).join(" · "))}</div>${notaHtml(it)}
    <div class="ficha-fig">${sketch(it)}</div>
    ${(()=>{const pta=TIPOS[it.tipo]?.puerta,h=it.tipo==="cocina"?cocinaInfo(it):pta?ptaInfo(it,calcCot([{...it,precioManual:0}])):it.tipo==="division"&&it.ancho>0?divInfo(it):it.tipo==="divac"&&it.ancho>0?divacInfo(it):"";return h?`<div class="sec-t">Medidas de fabricación</div><div class="panel ficha-est">${h}</div>`:""})()}
    ${per.length||(dp.tab||[]).length?`<details class="ficha-cortes"${["cocina","division","divac","p1","p15","pesp"].includes(it.tipo)?"":" open"}><summary class="sec-t" style="cursor:pointer">Ver cortes${(dp.tab||[]).length?" (perfiles y láminas)":""}${q>1?` · para las ${q}`:""}</summary>${per.length?`<div class="panel ipanel"><div class="tbl-wrap"><table><thead><tr><th>Perfil</th><th class="n">Medida (cm)</th><th class="n">Cant</th></tr></thead><tbody>${per.map(x=>`<tr><td>${esc(x.nombre)}${+x.ang===45?` <span class="small muted">45°</span>`:""}</td><td class="n mono">${cm(x.largo)}</td><td class="n"><b>${x.cant}</b></td></tr>`).join("")}</tbody></table></div></div>`:""}
@@ -1862,7 +1866,7 @@ function tablaItems(items,calc,editable,cong,ctx,opts,cat){
       ${st?`<input type="checkbox" class="sel-chk" data-act="sel-item" data-ctx="${esc(ctx)}" data-i="${i}" ${it.fuera?"":"checked"} aria-label="Incluir ítem ${i+1} en la cotización">`:""}
       ${miniatura(it)?`<div class="it-thumb" role="img" aria-label="${esc(medidaLbl(it,true))}">${miniatura(it)}</div>`:""}
       <div class="irow-m"><div class="irow-t">${it.n?`<span class="vchip-n" style="margin-right:4px">${it.n}</span>`:""}${esc(describeItem(it))}</div>
-        <div class="small muted">${esc([detalleItem(it),TIPOS[it.tipo]?.serie?"rodamiento "+(it.rod==="abb"?"ABB":"nylon"):"",it.ubicacion||""].filter(Boolean).join(" · "))}</div>
+        <div class="small muted">${esc([detalleItem(it),TIPOS[it.tipo]?.serie?"rodamiento "+(it.rod==="abb"?"ABB":"nylon"):"",it.ubicacion||""].filter(Boolean).join(" · "))}</div>${notaHtml(it)}
         <div class="irow-b"><span class="small num">${miniatura(it)||!medidaLbl(it)?"":medidaLbl(it)+" · "}<b>× ${it.cant}</b>${letT(it,i)}${it.tipo==="otro"?` <span class="muted">· ${money(+it.precioManual||0)} c/u</span>`:it.precioManual>0?` <span class="muted">· manual</span>`:""}</span><span class="irow-v">${val(it,i)}${solo(it,i)}</span></div></div>
       <div class="irow-r">${acc?`<button class="it-mas" data-act="item-menu" data-id="${esc(ctx||"__draft")}" data-i="${i}" aria-label="Opciones del ítem ${i+1}" title="Opciones"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`:""}</div>
     </div></div>`}).join("")}</div>`;
@@ -1981,7 +1985,7 @@ function resumenHtml(calc,total,items,editable,todos,ctx,man){const F=faltanItem
   const bI=(items||[]).map((it,i)=>{if(it.fuera||it.precioManual>0)return "";const u=instDeIt(it),q=it.cant||1,vs=it.tipo==="vidrio",l=calc.lineas?.[i],tot=vs?(l&&l.instSug!=null?l.instSug:u*q):u*q;
     if(vs&&!(l&&l.m2>0))return "";
     return `<div class="mc-f"><div class="mc-t"><div class="row sp" style="gap:6px;flex-wrap:nowrap"><b>${i+1}. ${esc(describeItem(it))}</b><b class="num" style="white-space:nowrap">${money(tot)}</b></div>
-     <div class="small muted">${medidaTxt(it)?medidaLbl(it)+" · ":""}${it.ubicacion?esc(it.ubicacion)+" · ":""}${q} und</div>
+     <div class="small muted">${medidaTxt(it)?medidaLbl(it)+" · ":""}${it.ubicacion?esc(it.ubicacion)+" · ":""}${q} und</div>${notaHtml(it)}
      ${editable?`<div class="row" style="gap:6px;flex-wrap:nowrap;margin-top:4px"><span class="small">$ por ${vs?"vidrio":"unidad"}</span><input class="cin" inputmode="numeric" data-it-inst="${i}" value="${u}" aria-label="Mano de obra por unidad ítem ${i+1}" style="width:120px;text-align:right"></div>`:`<div class="small muted">${money(u)} por unidad</div>`}</div></div>`}).join("");
   // ganancia
   const mg=+S.cfg.margen||0,bG=Math.abs(R.ajuste)>=1?fila("",mg?"Margen "+String(mg).replace(".",",")+" % y redondeo":"Redondeo",`Margen en ventanas y puertas; en divisiones solo sobre la mano de obra; cocinas y pasamanos con su recargo. Cada ítem va redondeado a $ 1.000${(+S.cfg.redondeo||1)>1000?"; el total se redondea a "+money(+S.cfg.redondeo):""}.`,"",R.ajuste,"aj-instalacion"):"";
@@ -2219,6 +2223,7 @@ function itemSheetHtml(){
     ${TIPOS[it.tipo]?.puerta||it.tipo==="division"||it.tipo==="divac"?"":`<div class="field full"><label for="it-vidrio">Vidrio</label><select id="it-vidrio" data-it="vidrio">${S.cfg.vidrios.map(v=>`<option value="${v.id}" ${v.id===it.vidrio?"selected":""}>${esc(v.nombre)} · ${money(v.m2)}/m²</option>`).join("")}</select></div>`}
     <div class="field full"><label for="it-inst">Mano de obra ${it.tipo==="vidrio"?"por m²":"por unidad"} ($)</label><input id="it-inst" inputmode="numeric" data-it="instalacion" value="${it.instalacion??instDe(it.tipo)}"><span class="hint">Valor predeterminado para ${esc(TIPOS[it.tipo]?.corto||"")}: ${money(instDe(it.tipo))}. Si lo cambias, ese valor queda para las próximas.</span></div>
     <div class="field full"><label for="it-ubic">Ubicación o descripción</label><input id="it-ubic" data-it="ubicacion" value="${esc(it.ubicacion)}" placeholder="Ej: Habitación principal"></div>
+    ${notaCampo(it)}
     ${it.tipo==="pasamanos"?`<div class="field full"><label><input type="checkbox" data-it="conPerfil" ${it.conPerfil?"checked":""} style="min-height:auto;width:auto"> Incluir pasamanos superior en aluminio</label><span class="hint">Alto habitual del pasamanos: 85 cm.</span></div>`:""}
   </div>
   <div class="sketch">${sketch(it)}</div>
@@ -3156,7 +3161,7 @@ async function pdfTaller(id){if(!window.jspdf){toast("No cargó el generador de 
   dato("Estado:",(ESTADOS.find(e=>e[0]===o.estado)||[,o.estado])[1]+(o.fechaAprobada?" · aprobada el "+fechaCorta(o.fechaAprobada):""));y+=3;
   tit("Trabajos ("+(o.items||[]).filter(it=>!it.fuera).length+")");
   (o.items||[]).filter(it=>!it.fuera).forEach((it,i)=>{const l1=(i+1)+". "+describeItem(it)+(medidaTxt(it)?"  ·  "+medidaLbl(it,true):"")+"  ·  x"+it.cant+(it.ubicacion?"  ·  "+it.ubicacion:"");
-    const l2=detalleItem(it),a=doc.splitTextToSize(l1,184),b=l2?doc.splitTextToSize(l2,178):[];nl(a.length*4.6+b.length*4.2+2);
+    const l2=[detalleItem(it),it.nota?"Nota: "+it.nota:""].filter(Boolean).join(" · "),a=doc.splitTextToSize(l1,184),b=l2?doc.splitTextToSize(l2,178):[];nl(a.length*4.6+b.length*4.2+2);
     doc.setFont("helvetica","bold");doc.text(a,16,y);y+=a.length*4.6;doc.setFont("helvetica","normal");if(b.length){doc.setTextColor(106,95,88);doc.text(b,20,y);doc.setTextColor(31,26,23);y+=b.length*4.2}y+=1.5});
   if(o.notas){const l=doc.splitTextToSize("Notas: "+o.notas,184);nl(l.length*4.5);doc.text(l,16,y);y+=l.length*4.5}
   y+=3;const ML=matLineas(id,(o.items||[]));if(ML.length){tit("Materiales");const G={};ML.forEach(x=>(G[x.g]=G[x.g]||[]).push(x));
@@ -3251,7 +3256,7 @@ async function pdfPlanos(doc,o,items,op={}){const L=(items||[]).map((it,i)=>[it,
     for(const sg of SUB){if(multi){if(y+16+IH>288){doc.addPage();y=20}const sw=swatch(sg.nom);doc.setFillColor(...sw);doc.setDrawColor(120,120,120);doc.rect(14,y-3.6,9,5,"FD");
       doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(31,26,23);doc.text("COLOR "+String(sg.nom).toUpperCase()+" · "+sg.L.reduce((a,j)=>a+(+X[j][0].cant||1),0)+" und",26,y);doc.setDrawColor(...(sw[0]>230?[150,150,150]:sw));doc.line(14,y+2,202,y+2);y+=6}
     const XS=sg.L.map(j=>X[j]),PS=sg.L.map(j=>PR[j]);
-    for(let r=0;r<XS.length;r+=3){const fila=XS.slice(r,r+3),lins=fila.map(([it],q)=>{const P=PS[r+q].filter(p=>!com.some(c=>c[0]===p[0]&&c[1]===p[1]));const Ls=[];P.forEach(([c,v])=>Ls.push(c==="Línea"||c==="Color"?v:c+": "+v));if(it.ubicacion)Ls.push(it.ubicacion);return Ls});
+    for(let r=0;r<XS.length;r+=3){const fila=XS.slice(r,r+3),lins=fila.map(([it],q)=>{const P=PS[r+q].filter(p=>!com.some(c=>c[0]===p[0]&&c[1]===p[1]));const Ls=[];P.forEach(([c,v])=>Ls.push(c==="Línea"||c==="Color"?v:c+": "+v));if(it.ubicacion)Ls.push(it.ubicacion);if(it.nota&&!(op.cot&&it.notaInt))Ls.push("Nota: "+it.nota);return Ls});
       const letrasDe=it=>{const lt=it._let||(LL?LL[items.indexOf(it)]:null);return lt&&lt.length&&despiece(it).vidrios.length?lt:null};
       const nl=Math.max(...lins.map(l=>l.length)),hh=IH+9+(nl?nl*LH+2:0)+(multi?3:0);if(y+hh>288){doc.addPage();y=20}
       fila.forEach(([it,i],q)=>{const x=14+q*(CW+GAP),n=it.n||++nn;doc.setDrawColor(222,226,230);doc.roundedRect(x,y,CW,hh,1.5,1.5,"S");
@@ -3277,7 +3282,7 @@ async function pdfCot(o){if(!window.jspdf){toast("No cargó el generador de PDF.
   ["#","Descripción","Ancho × Alto (cm)","Cant","Valor unit.","Total"].forEach((h,i)=>doc.text(h,i>=3?(i===3?150:i===4?173:200):cols[i],y,{align:i>=3?"right":"left"}));y+=8;doc.setFont("helvetica","normal");
   const G=gruposPdf(o),multi=G.length>1;let nn=0;
   G.forEach(g=>{if(multi){if(y>240){doc.addPage();y=20}doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(154,100,48);doc.text(g.lbl.toUpperCase(),16,y);doc.setTextColor(31,26,23);doc.setFont("helvetica","normal");doc.setFontSize(9);y+=6}
-  g.L.forEach(([it,i])=>{const n=nn++;const desc=doc.splitTextToSize([describeItem(it),detalleItem(it)].filter(Boolean).join(" · ")+(it.ubicacion?" · "+it.ubicacion:""),80);
+  g.L.forEach(([it,i])=>{const n=nn++;const desc=doc.splitTextToSize([describeItem(it),detalleItem(it)].filter(Boolean).join(" · ")+(it.ubicacion?" · "+it.ubicacion:"")+(it.nota&&!it.notaInt?" · Nota: "+it.nota.replace(/\s*\n\s*/g," "):""),80);
     if(y+desc.length*4>250){doc.addPage();y=20}
     doc.text(String(it.n||n+1),16,y);doc.text(desc,26,y);doc.text(medidaTxt(it),110,y);doc.text(String(it.cant),150,y,{align:"right"});doc.text(money(valLinea(calc,i).unit),173,y,{align:"right"});doc.text(money(valLinea(calc,i).total),200,y,{align:"right"});
     y+=desc.length*4+3;doc.setDrawColor(203,211,219);doc.line(14,y-2,202,y-2);});
@@ -3290,7 +3295,7 @@ async function pdfCot(o){if(!window.jspdf){toast("No cargó el generador de PDF.
   y+=4;doc.setFillColor(40,34,30);doc.rect(120,y-5,82,10,"F");doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(areaDe(o)==="vidrios"&&o.sinInst?10:12);doc.text(areaDe(o)==="vidrios"&&o.sinInst?"TOTAL SIN INSTALACIÓN":"TOTAL",124,y+1.5);doc.text(money(totalObra(o)),200,y+1.5,{align:"right"});doc.setTextColor(31,26,23);
   y+=14;if(o.notas){doc.setFontSize(9);doc.setFont("helvetica","bold");doc.text("Notas",16,y);doc.setFont("helvetica","normal");doc.text(doc.splitTextToSize(o.notas,180),16,y+5);y+=doc.splitTextToSize(o.notas,180).length*4+8}
   if(S.cfg.empresa.firma){let yy=y+30;if(yy>262){doc.addPage();yy=50}pdfFirma(doc,yy)}
-  if(areaDe(o)!=="vidrios")await pdfPlanos(doc,o,o.items);
+  if(areaDe(o)!=="vidrios")await pdfPlanos(doc,o,o.items,{cot:1});
   guardarArchivo("Cotizacion_"+numCot(o)+".pdf",doc)}
 function pdfFirma(doc,y){const e=S.cfg.empresa;
   if(e.firma){try{const r=+e.firmaRatio||3;let w=60,h=w/r;if(h>22){h=22;w=h*r}doc.addImage(e.firma,"PNG",18,y-h-1,w,h)}catch(er){}}
@@ -3506,6 +3511,7 @@ document.addEventListener("click",async ev=>{
     case"marmo-media":S.draft.marmoMedia=b.dataset.v==="1";render();break;
     case"it-alto":S.itemTmp.alto=+b.dataset.v;refreshSheet();break;
     case"it-retal":S.itemTmp.retalOn=!S.itemTmp.retalOn;refreshSheet();break;
+    case"it-notaint":S.itemTmp.notaInt=!S.itemTmp.notaInt;refreshSheet();break;
     case"it-forma":S.itemTmp.forma=b.dataset.v;if(b.dataset.v==="L"&&S.itemTmp.loteOn){const r=(S.itemTmp.lote||[]).find(r=>+r.a>0);if(r){S.itemTmp.ancho=+r.a;S.itemTmp.anchoAb=+r.ab>0?+r.ab:+r.a;if(+r.h>0)S.itemTmp.alto=+r.h}S.itemTmp.loteOn=false}refreshSheet();break;
     case"it-lote":S.itemTmp.loteOn=b.dataset.v==="1";if(S.itemTmp.loteOn&&!S.itemTmp.lote?.length)S.itemTmp.lote=[...(S.itemTmp.ancho>0&&S.itemTmp.alto>0?[{a:S.itemTmp.ancho,h:S.itemTmp.alto,c:S.itemTmp.cant||1,u:S.itemTmp.ubicacion||""}]:[]),{a:0,h:0,c:1,u:""}];refreshSheet();break;
     case"ver-perfil":{const k=b.dataset.k,img=perfilDef(k);openSheet(()=>`<div class="sheet-h"><h2>${esc(k)}</h2><button class="btn sm" data-act="cerrar">Cerrar</button></div>
