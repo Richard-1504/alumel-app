@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.6.0";
+const APP_VER="2.7.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -641,7 +641,9 @@ const anchoEf=it=>+it.anchoAb>0?Math.min(+it.ancho||0,+it.anchoAb):(+it.ancho||0
 function tableroPta(it){const A=anchoEf(it),H=it.alto||0,pc=S.cfg.puertas;
   if(it.tipo==="p1"){const mat=it.tab1||"f06";return {bw:A-110,bh:(H-155)/2,n:2,mat,util:mat==="f06"?pc.utilF06*10:mat==="cielo"?pc.cielo.ancho*10:0}}
   const t244=it.nave==="t244",mat=it.tab15||"t166";
-  return {bw:A-(t244?215:139),bh:H-(t244?195:119),n:1,mat,util:(mat==="f06"?pc.utilF06:pc.utilT166)*10}}
+  /* Nave T87: bastidor T244 (3″) en la mitad para la chapa de bola → tablero en 2 partes */
+  return t244?{bw:A-215,bh:H-195,n:1,mat,util:(mat==="f06"?pc.utilF06:pc.utilT166)*10}:{bw:A-139,bh:(H-119-BAST15)/2,n:2,mat,util:(mat==="f06"?pc.utilF06:pc.utilT166)*10}}
+const BAST15=76;  // alto del bastidor T244 (3″) en puertas de nave T87
 /* Piezas de un tablero: horizontal = piezas al ancho apiladas en el alto; vertical = piezas al alto */
 function piezasTab(tb,orient){if(!(tb.util>0)||tb.bw<=0||tb.bh<=0)return {cant:0,largo:0};const hz=orient!=="V";
   return {cant:Math.ceil((hz?tb.bh:tb.bw)/tb.util-1e-9),largo:hz?tb.bw:tb.bh}}
@@ -899,10 +901,12 @@ function despiecePuerta(it,P,acc,T){
   }else{
     const t244=it.nave==="t244",nv=t244?"T244":"T87",dA=t244?212:136,dH=t244?192:116;
     R("U78",Aa,1);R("U78",H-25,2);R2(nv,Aa-dA,Ab-dA);R(nv,H-40,2);
-    for(const s of tb.mat==="f06"?["S343","S344"]:["U71"]){const al=s!=="U71";R(s,H-dH,2,al?90:0);R2(s,Aa-dA,Ab-dA,al?45:0)} // Álamo: verticales rectos, horizontales a 45°
+    if(t244)for(const s of tb.mat==="f06"?["S343","S344"]:["U71"]){const al=s!=="U71";R(s,H-dH,2,al?90:0);R2(s,Aa-dA,Ab-dA,al?45:0)} // Álamo: verticales rectos, horizontales a 45°
+    else{R("T244",Am-dA,1,90);  // bastidor en la mitad para la chapa de bola
+      for(const s of ["S343","S344"]){R(s,(H-dH-BAST15)/2,4,90);if(Aa===Ab)R(s,Aa-dA,4,45);else{R(s,Aa-dA,1,45);R(s,Am-dA,2,45);R(s,Ab-dA,1,45)}}} // 2 juegos de álamos (parte de arriba y de abajo); sin U71
     chapaAcc(it,acc);acc.push(["Bisagra",4,"bisagra15"],["Tornillería y silicona",1,"tornSil"]);
     if(A<=1100)acc.push(["Varilla 3/8″",2,"varilla"]);
-    if(tb.mat==="f06")acc.push(["Empaque cuña (m)",Math.round(2*(tb.bw+tb.bh)/10)/100,"cuna"]);
+    if(tb.mat==="f06")acc.push(["Empaque cuña (m)",Math.round(2*(tb.bw+tb.bh)*tb.n/10)/100,"cuna"]);
   }
   if(tb.bw<=0||tb.bh<=0)return;
   if(tb.mat==="marmo"){T.push({ancho:Math.round(tb.bw),alto:Math.round(tb.bh),cant:tb.n});acc.push(["Tablero marmolizado "+cm(tb.bw)+" × "+cm(tb.bh)+" cm",tb.n]);return}
@@ -1576,7 +1580,8 @@ function sketch(it){if(it.tipo==="otro")return "";if(it.tipo==="divac"&&it.forma
     const board=(bx,by,bw,bh)=>`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" ${tb.mat==="marmo"?'fill="var(--surface-2)"':fl} ${s} stroke-width="1.2"/>${lines(bx,by,bw,bh)}`;
     inner=`<rect x="${x+4}" y="${y+4}" width="${w-8}" height="${h-8}" fill="none" ${s} stroke-width="2"/>`;
     if(it.tipo==="p1"){const bx=x+9,bw=w-18,bh=(h-18-8)/2;inner+=board(bx,y+9,bw,bh)+`<rect x="${bx}" y="${y+9+bh}" width="${bw}" height="8" fill="currentColor" opacity=".55"/>`+board(bx,y+17+bh,bw,bh)}
-    else{const m=it.nave==="t244"?14:9;inner+=board(x+m,y+m,w-2*m,h-2*m)}
+    else if(it.nave==="t244")inner+=board(x+14,y+14,w-28,h-28);
+    else{const bx=x+9,bw=w-18,bh=(h-18-8)/2;inner+=board(bx,y+9,bw,bh)+`<rect x="${bx}" y="${y+9+bh}" width="${bw}" height="8" fill="currentColor" opacity=".55"/>`+board(bx,y+17+bh,bw,bh)}
     inner+=`<circle cx="${x+w-(it.nave==="t244"&&it.tipo==="p15"?8:6)}" cy="${y+h/2+4}" r="2.6" fill="currentColor"/>`}
   else if(it.tipo==="pesp"){const hv=(it.pVid||[]).length>0,fl='fill="var(--surface)"';inner=`<rect x="${x+6}" y="${y+6}" width="${w-12}" height="${h-12}" ${hv?glass:fl} ${s} stroke-width="2"/><rect x="${x+12}" y="${y+12}" width="${w-24}" height="${h-24}" fill="none" ${s} stroke-width="1" stroke-dasharray="4 3" opacity=".6"/>${/^(puerta|reja de puerta)$/i.test(claseEsp(it))?`<circle cx="${x+w-14}" cy="${y+h/2+4}" r="2.8" fill="currentColor"/>`:""}`}
   else if(it.tipo==="puerta"){inner=`<rect x="${x+5}" y="${y+5}" width="${w-10}" height="${h/2-8}" ${glass} ${s} stroke-width="2"/><rect x="${x+5}" y="${y+h/2+3}" width="${w-10}" height="${h/2-8}" ${glass} ${s} stroke-width="2"/><circle cx="${x+w-14}" cy="${y+h/2}" r="3" fill="currentColor"/>`}
@@ -2272,6 +2277,7 @@ function ptaInfo(it,c){
   const tb=tableroPta(it),pc=S.cfg.puertas,dp=despiece({...it,cant:1});
   if(tb.bw<=0||tb.bh<=0)return `<div class="note">La medida es muy pequeña para el tablero.</div>`;
   let h=`<div class="small">Tablero: ${tb.n} × ${cm(tb.bw)} × ${cm(tb.bh)} cm · ${TAB_NOM[tb.mat]}</div>`;
+  if(it.tipo==="p15"&&it.nave!=="t244"){const b=dp.perfiles.find(p=>p.ref==="T244");if(b)h+=`<div class="small">Bastidor T244 en la mitad (chapa de bola): ${cm(b.largo)} cm · álamo arriba y abajo, sin U71</div>`}
   if(tb.mat!=="marmo"){const H=piezasTab(tb,"H"),V=piezasTab(tb,"V"),u=tb.util/10;
     h+=`<div class="small muted">Horizontal: ${H.cant*tb.n} piezas de ${cm(H.largo)} cm · Vertical: ${V.cant*tb.n} piezas de ${cm(V.largo)} cm (ancho útil ${String(u).replace(".",",")} cm)</div>`;
     if(tb.mat==="cielo"){const t=k=>{const p=piezasTab(tb,k);return tirasNecesarias(Array(p.cant*tb.n).fill(p.largo),pc.cielo.largo*10)};const a=t("H"),b=t("V");
