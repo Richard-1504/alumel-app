@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.8.0";
+const APP_VER="2.8.1";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -896,13 +896,13 @@ function despiecePuerta(it,P,acc,T){
     R2=(ref,a,b,ang)=>{if(Math.round(a)===Math.round(b))R(ref,a,2,ang);else{R(ref,a,1,ang);R(ref,b,1,ang)}};
   if(it.tipo==="p1"){
     R("U66",Aa,1);R("U66",H-25,2);R2("T77",Aa-60,Ab-60);R("T77",H-40,2);
-    R("T166",Am-110,1);if(Aa===Ab)R("A61",Aa-110,4);else{R("A61",Aa-110,1);R("A61",Am-110,2);R("A61",Ab-110,1)}R("A61",(H-155)/2,4);
+    P.push({nombre:"T166",largo:Math.round(Am-110),cant:1,ref:"T166",sis,bast:1});if(Aa===Ab)R("A61",Aa-110,4);else{R("A61",Aa-110,1);R("A61",Am-110,2);R("A61",Ab-110,1)}R("A61",(H-155)/2,4);
     chapaAcc(it,acc);acc.push(["Bisagra 3″",3,"bisagra1"]);
   }else{
     const t244=it.nave==="t244",nv=t244?"T244":"T87",dA=t244?212:136,dH=t244?192:116;
     R("U78",Aa,1);R("U78",H-25,2);R2(nv,Aa-dA,Ab-dA);R(nv,H-40,2);
     if(t244)for(const s of tb.mat==="f06"?["S343","S344"]:["U71"]){const al=s!=="U71";R(s,H-dH,2,al?90:0);R2(s,Aa-dA,Ab-dA,al?45:0)} // Álamo: verticales rectos, horizontales a 45°
-    else{R("T244",Am-dA,1,90);  // bastidor en la mitad para la chapa de bola
+    else{P.push({nombre:"T244",largo:Math.round(Am-dA),cant:1,ref:"T244",sis,ang:90,bast:1});  // bastidor en la mitad para la chapa de bola
       for(const s of ["S343","S344"]){R(s,(H-dH-BAST15)/2,4,90);if(Aa===Ab)R(s,Aa-dA,4,45);else{R(s,Aa-dA,1,45);R(s,Am-dA,2,45);R(s,Ab-dA,1,45)}}} // 2 juegos de álamos (parte de arriba y de abajo); sin U71
     chapaAcc(it,acc);acc.push(["Bisagra",4,"bisagra15"],["Tornillería y silicona",1,"tornSil"]);
     if(A<=1100)acc.push(["Varilla 3/8″",2,"varilla"]);
@@ -1201,8 +1201,9 @@ function calcCot(items,opts){opts=opts||{};
     else if(pta){
       for(const p of dp.perfiles){
         if(p.pool==="cielo"){cielo.push({i,largo:p.largo,cant:p.cant*q});continue}
-        const key="PTA|"+p.ref+"|"+(it.color||""),tira=(+cfg.puertas.perfiles[p.ref]||0)*f;
-        const pl=pools[key]=pools[key]||{tipo:"Puertas",modo:cfg.puertas.cobro?.[p.ref]||"metro",serie:"Puertas",perfil:p.ref,color:it.color||"",precio:tira/((cfg.barra||6000)/1000),tira,m:0,partes:[]};
+        /* Los bastidores (T166 en 1″, T244 en nave T87) son un pedazo: van en su propio grupo, cobrados como diga Ajustes (por metro) */
+        const bs=!!p.bast,key="PTA|"+p.ref+"|"+(it.color||"")+(bs?"|bast":""),tira=(+cfg.puertas.perfiles[p.ref]||0)*f;
+        const pl=pools[key]=pools[key]||{tipo:"Puertas",modo:bs?(cfg.puertas.cobroBast||"metro"):cfg.puertas.cobro?.[p.ref]||"metro",serie:"Puertas",perfil:p.ref+(bs?" (bastidor)":""),color:it.color||"",precio:tira/((cfg.barra||6000)/1000),tira,m:0,partes:[]};
         const m=p.largo*p.cant*q/1000;pl.m+=m;pl.partes.push([i,m])}
       for(const t of dp.tab)marmo.push({i,w:t.ancho,h:t.alto,cant:t.cant*q})}
     else if(it.tipo==="pesp"){for(const p of dp.perfiles){
@@ -3011,7 +3012,8 @@ function vAjustes(){
     ${["2","3","4"].map(n=>`<tr><td>${n} naves</td>${["dA","hC","hF"].map(f=>`<td class="n">${inp("series."+k+".vid."+n+"."+f,sc.vid[n][f],f+" "+n+" naves",54,true)}</td>`).join("")}</tr>`).join("")}
     </tbody></table></div>`).join("")}
    <span class="small muted">2N, 3N y 4N: piezas por ventana según sus naves. Ancho de cada vidrio = (ancho de la ventana − descuento) ÷ naves.</span>
-   <h3>Puertas</h3><div class="fgrid">${fld("pt-f06","Ancho útil F06 (cm)","puertas.utilF06",c.puertas.utilF06,"",true)}${fld("pt-t166","Ancho útil T166 (cm)","puertas.utilT166",c.puertas.utilT166,"",true)}</div>
+   <h3>Puertas</h3><div class="fgrid">${fld("pt-f06","Ancho útil F06 (cm)","puertas.utilF06",c.puertas.utilF06,"",true)}${fld("pt-t166","Ancho útil T166 (cm)","puertas.utilT166",c.puertas.utilT166,"",true)}
+     <div class="field full"><label>Cobro de bastidores (T166 en puertas 1″ y T244 en puertas de nave T87)</label>${selModo("puertas.cobroBast",c.puertas.cobroBast||"metro","Cobro de bastidores")}<div class="small muted">Se cobran aparte del resto de ese perfil, con el mismo precio de la tira.</div></div></div>
    <h3>Cocinas en aluminio</h3><div class="fgrid">
    ${fld("cc-al","Alto del gabinete superior (cm)","cocina.alto",c.cocina.alto,"",true)}${fld("cc-ai","Alto inicial puertas inferiores (cm)","cocina.altoInf",c.cocina.altoInf,"",true)}
    ${fld("cc-esc","Ancho de cada escuadra A15 · cocinas (cm)","cocina.escuadraAncho",c.cocina.escuadraAncho??2,"Cada marco lleva 4 escuadras. Se cortan de tiras de A15 de 6 m.",true)}
