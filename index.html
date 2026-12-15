@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.7.0";
+const APP_VER="2.8.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -1070,7 +1070,27 @@ function laminasAcr(rects){const L=acrLams(),big=[...L].sort((a,b)=>b.w-a.w||b.h
   [...rects].sort((a,b)=>b.w-a.w).forEach(r=>{const b=bins.find(b=>b.u+k+r.w<=big.w);if(b){b.u+=k+r.w;b.h=Math.max(b.h,r.h)}else bins.push({u:r.w,h:r.h})});
   const C={};bins.forEach(b=>{const l=[...L].sort((x,y)=>x.w*x.h-y.w*y.h).find(l=>l.w>=b.u&&l.h>=b.h)||big;(C[l.t]=C[l.t]||{...l,n:0}).n++});return Object.values(C).sort((a,b)=>b.w-a.w)}
 const acrRects=(vids,q)=>{const rr=[];for(const v of vids)for(let k=0;k<v.cant*(q||1);k++)rr.push({w:v.ancho,h:v.alto});return rr};
-function despiece(it){if(it.tipo==="otro")return {perfiles:[],vidrios:[],tab:[],mel:[],fon:[],acc:[],esc:0};
+/* Materiales que se le quitan a un ítem (it.sin): "p:REF" perfil, "vid" vidrio/acrílico, "tab" tablero, "mel" melamina, "fon" fondo, "a:Nombre" accesorio.
+   Lo quitado no se cobra, no sale en cortes ni en el pedido de materiales. */
+const sinK=k=>String(k||"").replace(/ \(m\)$/,"");
+const pKey=p=>"p:"+(p.ref||p.nombre);
+/* nombres con que se cobra un accesorio que en el despiece se llama distinto */
+const accAlias=n=>({"Accesorios división":"Kit accesorios división"})[n]||n;
+const sinAcc=(X,n)=>{const k="a:"+accAlias(sinK(n));for(const x of X)if(x.startsWith("a:")&&(k===x||k.startsWith(x+" ")))return true;return false};
+function despiece(it){const d=despiece0(it),sn=it.sin;if(!sn||!sn.length)return d;const X=new Set(sn);
+  return {...d,perfiles:d.perfiles.filter(p=>!X.has(pKey(p))),vidrios:X.has("vid")?[]:d.vidrios,tab:X.has("tab")?[]:d.tab,mel:X.has("mel")?[]:d.mel,fon:X.has("fon")?[]:d.fon,acc:d.acc.filter(a=>!sinAcc(X,a[0]))}}
+const vidLbl=it=>it.tipo==="divac"?"Acrílico":it.tipo==="division"?"Vidrio templado":"Vidrio";
+/* Lista de todo lo que usa el ítem, para poder quitar cosas */
+function matsItem(it){const b={...it,cant:1,sin:[]},d=despiece0(b),L=[],ya=new Set(),add=(k,n,x)=>{if(ya.has(k))return;ya.add(k);L.push({k,n,x:x||""})};
+  const pg={};for(const p of d.perfiles){const k=pKey(p);(pg[k]=pg[k]||{n:p.ref&&/^[A-Z]+\d/.test(p.ref)?p.ref:p.nombre,c:0,ref:p.ref}).c+=p.cant}
+  for(const [k,g] of Object.entries(pg)){const ds=(PTA_REFS.find(r=>r[0]===g.ref)||[])[1];add(k,g.n,(ds?ds+" · ":"")+g.c+(g.c===1?" pieza":" piezas"))}
+  if(d.vidrios.length)add("vid",vidLbl(it),d.vidrios.reduce((a,v)=>a+v.cant,0)+" pieza(s)");
+  if(d.tab.length)add("tab","Tablero");if(d.mel.length)add("mel","Melamina");if(d.fon.length)add("fon","Fondo");
+  for(const a of d.acc)add("a:"+sinK(a[0]),sinK(a[0]));
+  try{const c=calcCot([b]);for(const a of c.accDet)if(!sinAcc(ya,a.nombre))add("a:"+sinK(a.nombre),sinK(a.nombre))}catch(e){}
+  return L}
+const sinTxt=it=>(it.sin||[]).map(k=>it.sinN?.[k]?it.sinN[k]:k==="vid"?vidLbl(it).toLowerCase():k==="tab"?"tablero":k==="mel"?"melamina":k==="fon"?"fondo":k.replace(/^[pa]:/,"")).join(", ");
+function despiece0(it){if(it.tipo==="otro")return {perfiles:[],vidrios:[],tab:[],mel:[],fon:[],acc:[],esc:0};
   const d=S.cfg.desc, A=+it.anchoAb>0?Math.min(it.ancho,+it.anchoAb):it.ancho, H=it.alto, P=[], V=[], acc=[], T=[], MEL=[], FON=[];
   const per=(n,l,c)=>{if(l>0&&c>0)P.push({nombre:n,largo:Math.round(l),cant:c})};
   const vid=(a,h,c,nota)=>{if(a>0&&h>0&&c>0)V.push({ancho:Math.round(a),alto:Math.round(h),cant:c,nota:nota||""})};
@@ -1213,9 +1233,9 @@ function calcCot(items,opts){opts=opts||{};
     lin[i].vid=m2*(vidrioDe(it.vidrio).m2||0)*q;lin[i].m2=m2*q;
     const dvs=it.tipo==="division";
     if(dvs){const m2r=dp.vidrios.reduce((s,v)=>s+v.ancho*v.alto*v.cant,0)/1e6;lin[i].vid=m2r*precioDivM2(vidriosDivision(it))*q;lin[i].m2=m2r*q}
-    if(it.tipo==="divac"){lin[i].vid=acrCosto(it).valor*q;lin[i].m2=0}
+    if(it.tipo==="divac"){lin[i].vid=(it.sin||[]).includes("vid")?0:acrCosto(it).valor*q;lin[i].m2=0}
     if(!dvs&&it.tipo!=="divac"&&vidrioPorLam(opts,vidrioDe(it.vidrio).id||it.vidrio)){const vv=vidrioDe(it.vidrio),key=vv.id||it.vidrio;for(const v of dp.vidrios)for(let k=0;k<v.cant*q;k++)(vpz[key]=vpz[key]||[]).push({i,w:v.ancho,h:v.alto,costo:redV(v.ancho)*redV(v.alto)/1e6*(+vv.m2||0)})}
-    let acc=0;const A=(n,c,u)=>{if(!(c>0))return;acc+=c*u;const nm=n.replace(/ \(m\)$/,""),k=nm+"|"+u,d=accDet[k]=accDet[k]||{nombre:nm,metros:/\(m\)$/.test(n),unit:u,cant:0,valor:0};d.cant+=c*q;d.valor+=c*u*q};
+    let acc=0;const sinS=new Set(it.sin||[]),A=(n,c,u)=>{if(!(c>0)||sinAcc(sinS,n))return;acc+=c*u;const nm=n.replace(/ \(m\)$/,""),k=nm+"|"+u,d=accDet[k]=accDet[k]||{nombre:nm,metros:/\(m\)$/.test(n),unit:u,cant:0,valor:0};d.cant+=c*q;d.valor+=c*u*q};
     if(dvs)A("Accesorios división",1,+cfg.division.accesorios||0);else if(it.tipo==="divac"){for(const [n,c,k] of dp.acc)if(k)A(n,c,k.startsWith("emp:")?precioEmp(k):+cfg.divac?.acc?.[k]||0);if(+cfg.divac?.accesorios>0)A("Otros accesorios división acrílico",1,+cfg.divac.accesorios)}else if(cfg.accesorios[it.tipo])A("Otros accesorios "+(TIPOS[it.tipo]?.corto||it.tipo),1,+cfg.accesorios[it.tipo]||0);
     if(ser){for(const [n,c,k] of dp.acc){if(k==="chapaV"){A(n,c,+chapaVenDe(it)?.precio||0);continue}if(n.startsWith("Rodamientos"))A(n+" "+TIPOS[it.tipo].corto,c,precioRod(it.tipo,it.rod));if(String(k).startsWith("emp:"))A(n,c,precioEmp(k))}}
     if(pta){for(const [n,c,k] of dp.acc)if(k)A(n,c,precioAccIt(it,k))}
@@ -1836,9 +1856,14 @@ function valorDet(it){let c;try{c=calcCot([{...it,precioManual:0,fuera:false}])}
   return `<details class="ficha-cortes"><summary class="sec-t" style="cursor:pointer">Cuánto vale (detalle)</summary><div class="panel ipanel"><div class="tbl-wrap"><table><tbody>${h}</tbody></table></div>
     <div class="small muted" style="margin-top:6px">Calculado para este ítem solo. En la cotización las tiras se comparten con los demás ítems, así que el valor puede cambiar un poco.</div></div></details>`}
 /* Nota del ítem: por defecto sale en la cotización; se puede dejar solo interna (taller) */
-const notaCampo=it=>`<div class="field full"><label for="it-nota">Nota</label><textarea id="it-nota" data-it="nota" rows="2" placeholder="Ej: lleva película de seguridad, cliente pone la pared…">${esc(it.nota||"")}</textarea>
+const notaCampo=it=>sinCampo(it)+`<div class="field full"><label for="it-nota">Nota</label><textarea id="it-nota" data-it="nota" rows="2" placeholder="Ej: lleva película de seguridad, cliente pone la pared…">${esc(it.nota||"")}</textarea>
   <button class="btn sm" data-act="it-notaint" aria-pressed="${!!it.notaInt}" style="justify-self:start;margin-top:6px">${it.notaInt?"✓ Solo interna (no sale en la cotización)":"Sale en la cotización · tocar para dejarla solo interna"}</button></div>`;
-const notaHtml=it=>it.nota?`<div class="small" style="margin-top:3px;white-space:pre-wrap"><b>Nota${it.notaInt?" interna":""}:</b> ${esc(it.nota)}</div>`:"";
+/* Quitar materiales del ítem (el cliente los pone, va sin marco, etc.) */
+const sinCampo=it=>{if(it.tipo==="otro"||it.tipo==="pasamanos"||it.precioManual>0)return "";let L=[];try{L=matsItem(it)}catch(e){}if(!L.length)return "";const X=new Set(it.sin||[]),n=L.filter(m=>X.has(m.k)).length;
+  return `<details class="field full"${n?" open":""}><summary style="cursor:pointer;font-weight:600">Materiales de este ítem${n?` · <span style="color:var(--bad)">${n} quitado${n>1?"s":""}</span>`:""}</summary>
+  <div class="small muted" style="margin:6px 0">Toca lo que NO va (por ejemplo, el cliente ya lo tiene). No se cobra ni sale en cortes ni en el pedido.</div>
+  <div style="display:flex;flex-wrap:wrap;gap:6px">${L.map(m=>{const off=X.has(m.k);return `<button class="btn sm" data-act="it-sin" data-k="${esc(m.k)}" data-n="${esc(m.n)}" aria-pressed="${off}" title="${esc(m.x)}" style="${off?"text-decoration:line-through;opacity:.7;border-color:var(--bad);color:var(--bad)":""}">${off?"✕ ":""}${esc(m.n)}</button>`}).join("")}</div></details>`};
+const notaHtml=it=>(it.sin&&it.sin.length?`<div class="small" style="margin-top:3px;color:var(--bad)"><b>Sin:</b> ${esc(sinTxt(it))}</div>`:"")+(it.nota?`<div class="small" style="margin-top:3px;white-space:pre-wrap"><b>Nota${it.notaInt?" interna":""}:</b> ${esc(it.nota)}</div>`:"");
 function itemFicha(ctx,i){const o=ctx==="__draft"?S.draft:obra(ctx),it=o?.items?.[i];if(!it)return;
   const dp=despiece(it),q=Math.max(1,+it.cant||1),L=letrasObra(o.items)[i]||[],calc=o.id&&o.calc?o.calc:calcCot(o.items),lin=calc.lineas?.[i];
   const P={};dp.perfiles.forEach(x=>{const k=x.nombre+"|"+x.largo+"|"+(x.ang||90);(P[k]=P[k]||{...x,cant:0}).cant+=x.cant});
@@ -3167,7 +3192,7 @@ async function pdfTaller(id){if(!window.jspdf){toast("No cargó el generador de 
   dato("Estado:",(ESTADOS.find(e=>e[0]===o.estado)||[,o.estado])[1]+(o.fechaAprobada?" · aprobada el "+fechaCorta(o.fechaAprobada):""));y+=3;
   tit("Trabajos ("+(o.items||[]).filter(it=>!it.fuera).length+")");
   (o.items||[]).filter(it=>!it.fuera).forEach((it,i)=>{const l1=(i+1)+". "+describeItem(it)+(medidaTxt(it)?"  ·  "+medidaLbl(it,true):"")+"  ·  x"+it.cant+(it.ubicacion?"  ·  "+it.ubicacion:"");
-    const l2=[detalleItem(it),it.nota?"Nota: "+it.nota:""].filter(Boolean).join(" · "),a=doc.splitTextToSize(l1,184),b=l2?doc.splitTextToSize(l2,178):[];nl(a.length*4.6+b.length*4.2+2);
+    const l2=[detalleItem(it),it.sin&&it.sin.length?"SIN: "+sinTxt(it):"",it.nota?"Nota: "+it.nota:""].filter(Boolean).join(" · "),a=doc.splitTextToSize(l1,184),b=l2?doc.splitTextToSize(l2,178):[];nl(a.length*4.6+b.length*4.2+2);
     doc.setFont("helvetica","bold");doc.text(a,16,y);y+=a.length*4.6;doc.setFont("helvetica","normal");if(b.length){doc.setTextColor(106,95,88);doc.text(b,20,y);doc.setTextColor(31,26,23);y+=b.length*4.2}y+=1.5});
   if(o.notas){const l=doc.splitTextToSize("Notas: "+o.notas,184);nl(l.length*4.5);doc.text(l,16,y);y+=l.length*4.5}
   y+=3;const ML=matLineas(id,(o.items||[]));if(ML.length){tit("Materiales");const G={};ML.forEach(x=>(G[x.g]=G[x.g]||[]).push(x));
@@ -3262,7 +3287,7 @@ async function pdfPlanos(doc,o,items,op={}){const L=(items||[]).map((it,i)=>[it,
     for(const sg of SUB){if(multi){if(y+16+IH>288){doc.addPage();y=20}const sw=swatch(sg.nom);doc.setFillColor(...sw);doc.setDrawColor(120,120,120);doc.rect(14,y-3.6,9,5,"FD");
       doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(31,26,23);doc.text("COLOR "+String(sg.nom).toUpperCase()+" · "+sg.L.reduce((a,j)=>a+(+X[j][0].cant||1),0)+" und",26,y);doc.setDrawColor(...(sw[0]>230?[150,150,150]:sw));doc.line(14,y+2,202,y+2);y+=6}
     const XS=sg.L.map(j=>X[j]),PS=sg.L.map(j=>PR[j]);
-    for(let r=0;r<XS.length;r+=3){const fila=XS.slice(r,r+3),lins=fila.map(([it],q)=>{const P=PS[r+q].filter(p=>!com.some(c=>c[0]===p[0]&&c[1]===p[1]));const Ls=[];P.forEach(([c,v])=>Ls.push(c==="Línea"||c==="Color"?v:c+": "+v));if(it.ubicacion)Ls.push(it.ubicacion);if(it.nota&&!(op.cot&&it.notaInt))Ls.push("Nota: "+it.nota);return Ls});
+    for(let r=0;r<XS.length;r+=3){const fila=XS.slice(r,r+3),lins=fila.map(([it],q)=>{const P=PS[r+q].filter(p=>!com.some(c=>c[0]===p[0]&&c[1]===p[1]));const Ls=[];P.forEach(([c,v])=>Ls.push(c==="Línea"||c==="Color"?v:c+": "+v));if(it.ubicacion)Ls.push(it.ubicacion);if(it.sin&&it.sin.length)Ls.push("Sin: "+sinTxt(it));if(it.nota&&!(op.cot&&it.notaInt))Ls.push("Nota: "+it.nota);return Ls});
       const letrasDe=it=>{const lt=it._let||(LL?LL[items.indexOf(it)]:null);return lt&&lt.length&&despiece(it).vidrios.length?lt:null};
       const nl=Math.max(...lins.map(l=>l.length)),hh=IH+9+(nl?nl*LH+2:0)+(multi?3:0);if(y+hh>288){doc.addPage();y=20}
       fila.forEach(([it,i],q)=>{const x=14+q*(CW+GAP),n=it.n||++nn;doc.setDrawColor(222,226,230);doc.roundedRect(x,y,CW,hh,1.5,1.5,"S");
@@ -3288,7 +3313,7 @@ async function pdfCot(o){if(!window.jspdf){toast("No cargó el generador de PDF.
   ["#","Descripción","Ancho × Alto (cm)","Cant","Valor unit.","Total"].forEach((h,i)=>doc.text(h,i>=3?(i===3?150:i===4?173:200):cols[i],y,{align:i>=3?"right":"left"}));y+=8;doc.setFont("helvetica","normal");
   const G=gruposPdf(o),multi=G.length>1;let nn=0;
   G.forEach(g=>{if(multi){if(y>240){doc.addPage();y=20}doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(154,100,48);doc.text(g.lbl.toUpperCase(),16,y);doc.setTextColor(31,26,23);doc.setFont("helvetica","normal");doc.setFontSize(9);y+=6}
-  g.L.forEach(([it,i])=>{const n=nn++;const desc=doc.splitTextToSize([describeItem(it),detalleItem(it)].filter(Boolean).join(" · ")+(it.ubicacion?" · "+it.ubicacion:"")+(it.nota&&!it.notaInt?" · Nota: "+it.nota.replace(/\s*\n\s*/g," "):""),80);
+  g.L.forEach(([it,i])=>{const n=nn++;const desc=doc.splitTextToSize([describeItem(it),detalleItem(it)].filter(Boolean).join(" · ")+(it.ubicacion?" · "+it.ubicacion:"")+(it.sin&&it.sin.length?" · Sin "+sinTxt(it):"")+(it.nota&&!it.notaInt?" · Nota: "+it.nota.replace(/\s*\n\s*/g," "):""),80);
     if(y+desc.length*4>250){doc.addPage();y=20}
     doc.text(String(it.n||n+1),16,y);doc.text(desc,26,y);doc.text(medidaTxt(it),110,y);doc.text(String(it.cant),150,y,{align:"right"});doc.text(money(valLinea(calc,i).unit),173,y,{align:"right"});doc.text(money(valLinea(calc,i).total),200,y,{align:"right"});
     y+=desc.length*4+3;doc.setDrawColor(203,211,219);doc.line(14,y-2,202,y-2);});
@@ -3517,6 +3542,7 @@ document.addEventListener("click",async ev=>{
     case"marmo-media":S.draft.marmoMedia=b.dataset.v==="1";render();break;
     case"it-alto":S.itemTmp.alto=+b.dataset.v;refreshSheet();break;
     case"it-retal":S.itemTmp.retalOn=!S.itemTmp.retalOn;refreshSheet();break;
+    case"it-sin":{const k=b.dataset.k,a=new Set(S.itemTmp.sin||[]);a.has(k)?a.delete(k):a.add(k);S.itemTmp.sin=[...a];S.itemTmp.sinN={...(S.itemTmp.sinN||{}),[k]:k==="vid"?b.dataset.n.toLowerCase():b.dataset.n};refreshSheet();break}
     case"it-notaint":S.itemTmp.notaInt=!S.itemTmp.notaInt;refreshSheet();break;
     case"it-forma":S.itemTmp.forma=b.dataset.v;if(b.dataset.v==="L"&&S.itemTmp.loteOn){const r=(S.itemTmp.lote||[]).find(r=>+r.a>0);if(r){S.itemTmp.ancho=+r.a;S.itemTmp.anchoAb=+r.ab>0?+r.ab:+r.a;if(+r.h>0)S.itemTmp.alto=+r.h}S.itemTmp.loteOn=false}refreshSheet();break;
     case"it-lote":S.itemTmp.loteOn=b.dataset.v==="1";if(S.itemTmp.loteOn&&!S.itemTmp.lote?.length)S.itemTmp.lote=[...(S.itemTmp.ancho>0&&S.itemTmp.alto>0?[{a:S.itemTmp.ancho,h:S.itemTmp.alto,c:S.itemTmp.cant||1,u:S.itemTmp.ubicacion||""}]:[]),{a:0,h:0,c:1,u:""}];refreshSheet();break;
