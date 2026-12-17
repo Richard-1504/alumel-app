@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.9.0";
+const APP_VER="2.9.1";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -1105,7 +1105,7 @@ function despiece0(it){if(it.tipo==="otro")return {perfiles:[],vidrios:[],tab:[]
       const tv=espVid(it.vidrio)>=6&&sc.vid6?sc.vid6:sc.vid,g=tv[n]||tv["2"],va=(A-g.dA*10)/n;
       if(corr)vid(va,H-g.hC*10,corr,"corrediza");if(fijas)vid(va,H-g.hF*10,fijas,"fija");
       const perim=V.reduce((s,v)=>s+2*(v.ancho+v.alto)*v.cant,0)/1000;
-      acc.push(["Rodamientos "+(it.rod==="abb"?"ABB":"nylon"),2*corr],[empNom(empRef(espVid(it.vidrio))),Math.round(perim*100)/100,"emp:"+empRef(espVid(it.vidrio))]);{const ch=chapaVenDe(it);if(ch)acc.push([ch.nombre,1,"chapaV"])}break}
+      acc.push(["Rodamientos "+String(TIPOS[it.tipo]?.corto||"").replace(/^serie\s*/i,"")+" "+(it.rod==="abb"?"ABB":"nylon"),2*corr],[empNom(empRef(espVid(it.vidrio))),Math.round(perim*100)/100,"emp:"+empRef(espVid(it.vidrio))]);{const ch=chapaVenDe(it);if(ch)acc.push([ch.nombre,1,"chapaV"])}break}
     case"corrediza":{const n=it.hojas||2,k=d.corrediza,ah=(A+k.traslape*(n-1))/n-k.hojaA,hh=H-k.hojaH;
       per("Cabezal marco",A,1);per("Sillar / riel",A,1);per("Jamba",H,2);
       per("Cabezal hoja",ah,n);per("Zócalo hoja",ah,n);per("Lateral hoja",hh,2);per("Enganche",hh,2*(n-1));
@@ -1238,7 +1238,7 @@ function calcCot(items,opts){opts=opts||{};
     if(!dvs&&it.tipo!=="divac"&&vidrioPorLam(opts,vidrioDe(it.vidrio).id||it.vidrio)){const vv=vidrioDe(it.vidrio),key=vv.id||it.vidrio;for(const v of dp.vidrios)for(let k=0;k<v.cant*q;k++)(vpz[key]=vpz[key]||[]).push({i,w:v.ancho,h:v.alto,costo:redV(v.ancho)*redV(v.alto)/1e6*(+vv.m2||0)})}
     let acc=0;const sinS=new Set(it.sin||[]),A=(n,c,u)=>{if(!(c>0)||sinAcc(sinS,n))return;acc+=c*u;const nm=n.replace(/ \(m\)$/,""),k=nm+"|"+u,d=accDet[k]=accDet[k]||{nombre:nm,metros:/\(m\)$/.test(n),unit:u,cant:0,valor:0};d.cant+=c*q;d.valor+=c*u*q};
     if(dvs)A("Accesorios división",1,+cfg.division.accesorios||0);else if(it.tipo==="divac"){for(const [n,c,k] of dp.acc)if(k)A(n,c,k.startsWith("emp:")?precioEmp(k):+cfg.divac?.acc?.[k]||0);if(+cfg.divac?.accesorios>0)A("Otros accesorios división acrílico",1,+cfg.divac.accesorios)}else if(cfg.accesorios[it.tipo])A("Otros accesorios "+(TIPOS[it.tipo]?.corto||it.tipo),1,+cfg.accesorios[it.tipo]||0);
-    if(ser){for(const [n,c,k] of dp.acc){if(k==="chapaV"){A(n,c,+chapaVenDe(it)?.precio||0);continue}if(n.startsWith("Rodamientos"))A(n+" "+TIPOS[it.tipo].corto,c,precioRod(it.tipo,it.rod));if(String(k).startsWith("emp:"))A(n,c,precioEmp(k))}}
+    if(ser){for(const [n,c,k] of dp.acc){if(k==="chapaV"){A(n,c,+chapaVenDe(it)?.precio||0);continue}if(n.startsWith("Rodamientos"))A(n,c,precioRod(it.tipo,it.rod));if(String(k).startsWith("emp:"))A(n,c,precioEmp(k))}}
     if(pta){for(const [n,c,k] of dp.acc)if(k)A(n,c,precioAccIt(it,k))}
     if(it.tipo==="pesp"){for(const [n,c,k,pr] of dp.acc)A(n,c,k==="_libre"?+pr||0:precioAccIt(it,k))}
     if(it.tipo==="cocina"){const cc=cfg.cocina||{},ml=cfg.melamina||{};for(const [n,c,k] of dp.acc)if(k)A(k==="canto"?"Canto "+(it.canto==="rigido"?"rígido":"flex")+" (m)":n,c,k==="canto"?(+(it.canto==="rigido"?ml.cantoRigido:ml.cantoFlex)||0):k.startsWith("emp:")?precioEmp(k):(+cc[k]||0))}
@@ -1813,7 +1813,7 @@ function estadoSheet(oid){const o=obra(oid);if(!o)return;openSheet(()=>{const o=
 /* ===== Precios faltantes: un ítem no se cotiza mientras falte algún precio de lo que usa ===== */
 function faltanItem(it){if(!it||it.fuera||it.precioManual>0)return [];const F=new Set(),cfg=S.cfg,z=v=>!(+v>0),dp=despiece({...it,cant:1});
   if(TIPOS[it.tipo]?.serie){const sc=cfg.series[it.tipo];for(const p of dp.perfiles){const r=sc.perfiles.find(x=>x.nombre===p.nombre);if(!r||z(r.precio))F.add(TIPOS[it.tipo].corto+" · "+p.nombre)}
-    for(const [n,c,k] of dp.acc){if(!(c>0))continue;if(k==="chapaV"&&z(chapaVenDe(it)?.precio))F.add(n);if(n.startsWith("Rodamientos")&&z(precioRod(it.tipo,it.rod)))F.add("Rodamiento "+(it.rod==="abb"?"ABB":"nylon")+" "+TIPOS[it.tipo].corto);if(String(k).startsWith("emp:")&&z(precioEmp(k)))F.add(n.replace(/ \(m\)/,""))}
+    for(const [n,c,k] of dp.acc){if(!(c>0))continue;if(k==="chapaV"&&z(chapaVenDe(it)?.precio))F.add(n);if(n.startsWith("Rodamientos")&&z(precioRod(it.tipo,it.rod)))F.add(n);if(String(k).startsWith("emp:")&&z(precioEmp(k)))F.add(n.replace(/ \(m\)/,""))}
     if(dp.vidrios.length&&z(vidrioDe(it.vidrio).m2))F.add("Vidrio "+vidrioDe(it.vidrio).nombre)}
   else if(TIPOS[it.tipo]?.puerta){for(const p of dp.perfiles){if(p.pool==="cielo"){if(z(cfg.puertas.cielo.precio))F.add("Tira PVC cielorraso");continue}if(z(cfg.puertas.perfiles[p.ref]))F.add(p.ref)}
     for(const [n,c,k] of dp.acc)if(k&&c>0&&z(precioAccIt(it,k)))F.add(n.replace(/ \(m\)/,""));if(dp.tab.length&&z(cfg.puertas.marmo.precio))F.add("Lámina PVC marmolizado")}
@@ -2770,7 +2770,7 @@ function prodCatalogo(){const L=new Set();for(const [k,sc] of Object.entries(S.c
 /* Pedido al proveedor: perfiles por tiras completas y empaque por rollos completos de 100 m */
 function pedidoAcc(n,c){const m=/\(m\)\s*$/.test(n),nom=minus(n.replace(/\s*\(m\)\s*$/,""));if(m&&/^Empaque/i.test(n)){const r=+S.cfg.rolloEmpaque||100,k=Math.max(1,Math.ceil(c/r-1e-9));return `${k} rollo${k===1?"":"s"} ${nom} (${k*r}m)`}
   if(m)return `${Math.ceil(c-1e-9)}m ${nom}`;return `${Math.ceil(c-1e-9)} ${nom}`}
-const minus=t=>String(t||"").split(" ").map(w=>/[0-9]/.test(w)&&/[A-Za-z]/.test(w)?w.toUpperCase():w.toLowerCase()).join(" ");
+const minus=t=>String(t||"").split(" ").map(w=>/[0-9]/.test(w)&&/[A-Za-z]/.test(w)||/^[A-Z]{2,4}$/.test(w)?w.toUpperCase():w.toLowerCase()).join(" ");
 
 
 /* --- Cobros --- */
@@ -3698,9 +3698,17 @@ document.addEventListener("input",ev=>{
   if(t.dataset.cfg&&S.cfgEdit){const path=t.dataset.cfg.split(".");let o=S.cfgEdit;for(let i=0;i<path.length-1;i++)o=o[path[i]];const k=path[path.length-1];
     o[k]=(typeof o[k]==="number")?num(t.value):t.value;autoGuardarCfg();return}
   if(t.id==="cb-valor"){const h=$("#cb-letras");if(h){const v=Math.round(num(t.value));h.textContent=v?letras(v)+" PESOS M/CTE":""}return}
+  /* Pedido: lo que se escribe en Tengo / Pedir se guarda mientras escribes, sin esperar a salir de la casilla */
+  if(t.dataset.pdt!==undefined){const k=t.dataset.pdt,v=Math.max(0,num(t.value)||0);clearTimeout(S.pdtT);S.pdtT=setTimeout(()=>{S.pdtT=null;bodegaSet(k,v)},500);return}
+  if(t.dataset.pdp!==undefined){pedirMap(t.dataset.sel||"__prod")[t.dataset.pdp]=Math.max(0,Math.round((num(t.value)||0)*100)/100);clearTimeout(S.pdpT);S.pdpT=setTimeout(()=>{S.pdpT=null;prodSave()},500);return}
   if(t.dataset.buscarObra!==undefined){S.buscarObra=t.value;const pos=t.selectionStart;render();const nb=$("#buscar-obra");nb.focus();try{nb.setSelectionRange(pos,pos)}catch(e){}return}
   if(t.dataset.buscar!==undefined){S.buscar=t.value;const pos=t.selectionStart;render();const nb=$("#buscar");nb.focus();try{nb.setSelectionRange(pos,pos)}catch(e){}}
 });
+/* Al cerrar o salir de la app se guarda de una vez lo que esté pendiente */
+function guardarPendiente(){const a=document.activeElement;if(a&&a.dataset&&(a.dataset.pdt!==undefined||a.dataset.pdp!==undefined)){if(a.dataset.pdt!==undefined){clearTimeout(S.pdtT);S.pdtT=null;bodegaSet(a.dataset.pdt,Math.max(0,num(a.value)||0))}}
+  if(S.pdpT){clearTimeout(S.pdpT);S.pdpT=null;prodSave()}if(S.bodT){clearTimeout(S.bodT);S.bodT=null;guardarCfg(S.cfg)}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")guardarPendiente()});
+window.addEventListener("pagehide",guardarPendiente);
 document.addEventListener("change",ev=>{const t=ev.target;
   if(t.dataset&&t.dataset.catst!==undefined){const [ci,cf]=t.dataset.catst.split("|"),v=(S.cfg.division.vidrios||[])[+ci];if(v){v[cf||"stock"]=Math.max(0,Math.round(num(t.value)||0));if(S.cfgEdit)S.cfgEdit.division=clone(S.cfg.division);guardarCfg(S.cfg);render()}return}
   if(t.dataset&&t.dataset.bod!==undefined){bodegaSet(t.dataset.bod,Math.max(0,num(t.value)||0));render();return}
