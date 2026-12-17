@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.8.1";
+const APP_VER="2.9.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2666,8 +2666,8 @@ function matLineas(sel,items,fil){const r0=despieceSel(sel,items),res=fil?filtra
       famLbl=f=>/^serie/i.test(f)?"Ventanas "+f.toLowerCase():/^puerta/i.test(f)?"Puertas":/^cocina/i.test(f)?"Cocinas":/^divisi/i.test(f)?"Divisiones de baño":"Otros perfiles";
     const G={};for(const p of res.per){const r=refPedido(p),c=p.color||"",k=r.toLowerCase()+"|"+c.toLowerCase(),gg=G[k]=G[k]||{r,c,cortes:[],fam:p.sistema||""};gg.cortes.push(...p.cortes);if(famOrd(p.sistema||"")<famOrd(gg.fam))gg.fam=p.sistema||""}
     Object.values(G).sort((a,b)=>famOrd(a.fam)-famOrd(b.fam)||famLbl(a.fam).localeCompare(famLbl(b.fam))||a.r.localeCompare(b.r,"es",{numeric:true})||a.c.localeCompare(b.c)).forEach(g=>{const nom=(g.r+(g.c?" "+g.c:"")).trim(),key="per:"+nom.toLowerCase(),GP="Perfiles · "+famLbl(g.fam);
-      if(/^a15$/i.test(g.r)){const m=g.cortes.reduce((a,x)=>a+x.largo*x.cant,0)/1000;if(m>0)L.push({g:GP,key,nom,need:Math.round(m*100)/100,u:"m",paso:.5,txt:q=>`${nfm(q)} m ${nomProv(nom)}`});return}
-      const pp={cortes:g.cortes},n=barras(g.cortes,kerfDe(pp)).length;if(n)L.push({g:GP,key,nom,need:n,u:"barras",paso:1,txt:q=>`${q} ${nomProv(nom)}`})});
+      if(/^a15$/i.test(g.r)){const m=g.cortes.reduce((a,x)=>a+x.largo*x.cant,0)/1000;if(m>0)L.push({g:GP,key,nom,need:Math.round(m*100)/100,u:"m",paso:.5,cortes:g.cortes,txt:q=>`${nfm(q)} m ${nomProv(nom)}`});return}
+      const pp={cortes:g.cortes},n=barras(g.cortes,kerfDe(pp)).length;if(n)L.push({g:GP,key,nom,need:n,u:"barras",paso:1,cortes:g.cortes,kerf:kerfDe(pp),txt:q=>`${q} ${nomProv(nom)}`})});
     if(res.esc){const ea=+(S.cfg.cocina?.escuadraAncho??2),m=res.esc*ea/100,x=L.find(l=>/^a15/i.test(l.nom)&&l.u==="m");if(x)x.need=Math.round((x.need+m)*100)/100;else L.push({g:"Perfiles · Cocinas",key:"per:a15",nom:"A15",need:Math.round(m*100)/100,u:"m",paso:.5,txt:q=>`${nfm(q)} m A15`})}
     for(const [n,c] of res.acc){if(!(+c>0)||/^Láminas de PVC|^Escuadras/i.test(n))continue;const m=/\(m\)\s*$/.test(n),par=/\(par\)/.test(n),nom=n.replace(/\s*\((m|par|piezas)\)\s*$/,"");
       L.push({g:"Accesorios",key:"acc:"+n,nom,need:m?Math.round(c*100)/100:Math.ceil(c-1e-9),u:m?"m":par?"pares":"und",paso:1,txt:q=>m?`${nfm(q)} m ${minus(nom)}`:`${q}${par?" pares":""} ${minus(nom)}`})}
@@ -2744,9 +2744,21 @@ function vBodega(){const B=bodega(),G={},CV=S.cfg.division.vidrios||[];Object.en
    <div class="field"><label for="bi-h">Alto de esos vidrios (cm)</label><input id="bi-h" inputmode="decimal" value="${esc(S.bodImpH||String((CV[0]&&CV[0].alto)||190))}"></div>
    <button class="btn pri block" data-act="bod-imp">Revisar antes de agregar</button></div>
   ${orden.filter(g=>G[g]).map(g=>`<div class="sec-t">${g}</div><div class="panel ipanel">${G[g].sort((a,b)=>a.nom.localeCompare(b.nom,"es",{numeric:true})).map(fila).join("")}</div>`).join("")||`<div class="note info">La bodega está vacía.</div>`}`}
+/* Despiece de un perfil del pedido: cuánto se necesita exacto y cómo se reparte en las barras, para decidir si pedir la barra o usar un retal */
+function pdDetHtml(x){const Lb=S.cfg.barra||6000,ct=x.cortes||[],tot=ct.reduce((a,c)=>a+c.largo*c.cant,0),nc=ct.reduce((a,c)=>a+c.cant,0),G={};
+  ct.forEach(c=>G[c.largo]=(G[c.largo]||0)+c.cant);const lista=Object.entries(G).sort((a,b)=>b[0]-a[0]).map(([l,c])=>`<span class="chip" style="display:inline-block;margin:2px 4px 2px 0;padding:3px 8px;border:1px solid var(--line);border-radius:12px">${cm(+l)} cm × ${c}</span>`).join("");
+  let h=`<div class="ios-acts-t">${esc((t=>t.charAt(0).toUpperCase()+t.slice(1))(nomProv(x.nom)))}<br><span>Necesitas exacto <b>${nfm(Math.round(tot/10)/100)} m</b> en ${nc} corte${nc===1?"":"s"}</span></div><div style="padding:0 16px 16px">
+    <div class="sec-t" style="margin-top:8px">Cortes</div><div style="margin-bottom:14px">${lista}</div>`;
+  if(x.u==="barras"){const B=barras(ct,x.kerf).slice().sort((a,b)=>b.used-a.used),ult=B[B.length-1];
+    h+=`<div class="sec-t">Cómo salen de ${B.length} barra${B.length===1?"":"s"} de ${nfm(Lb/1000)} m</div><div class="panel ipanel">${B.map((b,j)=>{const so=Lb-b.used,C={};b.cuts.forEach(l=>C[l]=(C[l]||0)+1);
+      return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row sp"><b>Barra ${j+1}</b><span class="small ${so<300?"muted":""}">usa ${nfm(Math.round(b.used/10)/100)} m · sobra ${cm(Math.max(0,so))} cm</span></div>
+        <div style="height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:5px 0"><div style="height:100%;width:${Math.min(100,b.used/Lb*100)}%;background:var(--acc,#c0782c)"></div></div>
+        <div class="small">${Object.entries(C).sort((a,b)=>b[0]-a[0]).map(([l,c])=>cm(+l)+(c>1?" × "+c:"")).join(" · ")}</div></div>`}).join("")}</div>`;
+    if(B.length&&ult&&!ult.over&&ult.used<Lb*0.6)h+=`<div class="note info" style="margin-top:10px">La barra ${B.length} solo usa <b>${nfm(Math.round(ult.used/10)/100)} m</b>. Si tienes un retal de <b>${cm(Math.ceil(ult.used/10)*10)} cm</b> o más de esta referencia, te basta con pedir <b>${B.length-1} barra${B.length-1===1?"":"s"}</b>.</div>`}
+  return h+`<button class="btn" data-act="cerrar" style="width:100%;margin-top:12px">Cerrar</button></div>`}
 function pedidoHtml(sel="__prod"){const L=pedidoLineas(sel),G={},sv=esc(sel);if(!L.length)return `<div class="note info">No hay materiales para pedir.</div>`;L.forEach(x=>(G[x.g]=G[x.g]||[]).push(x));
   const nb=L.filter(x=>x.u==="barras").reduce((a,x)=>a+x.pedir,0),nl=L.filter(x=>x.u==="láminas").reduce((a,x)=>a+x.pedir,0),na=L.filter(x=>x.g==="Accesorios"&&x.pedir>0).length,nm=L.filter(x=>x.g!=="Accesorios"&&x.u==="m"&&x.pedir>0),nv=L.filter(x=>x.g==="Vidrio y láminas"&&x.u==="und").reduce((a,x)=>a+x.pedir,0);
-  const row=x=>`<div class="pd-r${x.pedir===0&&x.sug===0?" cero":""}"><div class="pd-n"><b>${esc((t=>t.charAt(0).toUpperCase()+t.slice(1))(nomProv(x.nom)))}${x.resv?`<br><span class="rep-w" style="background:var(--ok-soft,#e3f1e6);color:var(--ok)">✓ ${x.resv} ya apartado${x.resv===1?"":"s"} de bodega al aprobar</span>`:""}${x.u==="und"&&/^vid:/.test(x.key)&&(x.tengoCat??x.tengo)>0?`<br><span class="rep-w" style="background:var(--ok-soft,#e3f1e6);color:var(--ok)">✓ Hay ${nfm(x.tengoCat??x.tengo)} de esta medida en bodega</span>`:""}</b>${x.ed&&x.pedir!==x.sug?`<button class="pd-ed" data-act="pd-reset" data-v="${sv}" data-k="${esc(x.key)}">↺ volver a ${nfm(x.sug)}</button>`:""}</div>
+  const row=x=>`<div class="pd-r${x.pedir===0&&x.sug===0?" cero":""}"><div class="pd-n"><b>${esc((t=>t.charAt(0).toUpperCase()+t.slice(1))(nomProv(x.nom)))}${x.cortes?`<br><button class="pd-ed" data-act="pd-det" data-v="${sv}" data-k="${esc(x.key)}" style="margin-left:0">📐 Ver despiece</button>`:""}${x.resv?`<br><span class="rep-w" style="background:var(--ok-soft,#e3f1e6);color:var(--ok)">✓ ${x.resv} ya apartado${x.resv===1?"":"s"} de bodega al aprobar</span>`:""}${x.u==="und"&&/^vid:/.test(x.key)&&(x.tengoCat??x.tengo)>0?`<br><span class="rep-w" style="background:var(--ok-soft,#e3f1e6);color:var(--ok)">✓ Hay ${nfm(x.tengoCat??x.tengo)} de esta medida en bodega</span>`:""}</b>${x.ed&&x.pedir!==x.sug?`<button class="pd-ed" data-act="pd-reset" data-v="${sv}" data-k="${esc(x.key)}">↺ volver a ${nfm(x.sug)}</button>`:""}</div>
     <div class="pd-g"><div><span class="lb">Necesitas</span><span class="vv">${nfm(x.need)}<small class="muted" style="font-size:11px;font-weight:600"> ${x.u==="barras"||x.u==="láminas"?"":x.u}</small></span></div>
      <div><span class="lb">Tengo</span><input class="pd-in" inputmode="decimal" data-pdt="${esc(x.key)}" data-sel="${sv}" value="${(x.tengoCat??x.tengo)?nfm(x.tengoCat??x.tengo):""}" placeholder="0"></div>
      <div><span class="lb">Sugerido</span><span class="vv" style="color:var(--muted)">${nfm(x.sug)}</span></div>
@@ -3436,6 +3448,7 @@ document.addEventListener("click",async ev=>{
     case"pd-step":{const sl=b.dataset.v||"__prod",k=b.dataset.k,x=pedidoLineas(sl).find(z=>z.key===k);if(!x)break;pedirMap(sl)[k]=Math.max(0,Math.round((x.pedir+ +b.dataset.d*(x.paso||1))*100)/100);prodSave();render();break}
     case"pd-reset":{delete pedirMap(b.dataset.v||"__prod")[b.dataset.k];prodSave();render();break}
     case"pd-sugerido":{const sl=b.dataset.v||"__prod",M=pedirMap(sl);Object.keys(M).forEach(k=>delete M[k]);prodSave();render();toast("Todo quedó en lo sugerido");break}
+    case"pd-det":{const x=pedidoLineas(b.dataset.v||"__prod").find(z=>z.key===b.dataset.k);if(x)openSheet(()=>pdDetHtml(x));break}
     case"pd-enviar":{const sl=b.dataset.v||"__prod";compartirTexto(textoPedidoMat(pedidoLineas(sl),sl));break}
     case"c-tab":S.cTab=b.dataset.v;render();break;
     case"mat-fil":S.matFil=b.dataset.v;render();break;
