@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.9.1";
+const APP_VER="2.10.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2691,6 +2691,20 @@ function pedidoLineas(sel="__prod"){const L=matLineas(sel,itemsSel(sel),true),B=
   return L}
 function textoMat(titulo,L,q){const T=[titulo];let g0=null;L.filter(x=>q(x)>0).forEach(x=>{if(x.g!==g0){T.push("");g0=x.g}T.push(x.txt(q(x)))});return T.join("\n").trim()}
 const selTitulo=sel=>{if(sel==="__prod")return prodNombre()+" ("+prodIds().map(id=>numCot(obra(id))).join(", ")+")";const o=objSel(sel)||{};return o.numero?numCot(o):"cotización en curso"};
+/* Enviar el pedido por partes: se escoge qué va en cada envío (por ejemplo, solo aluminio a un proveedor y el vidrio a otro) */
+function envMap(sel){if(sel==="__prod"){const P=prodGet();return P.enviados=P.enviados||{}}const L=prodLocal();L.envO=L.envO||{};return L.envO[sel]=L.envO[sel]||{}}
+const PD_CATS=[["alu","Aluminio",x=>/^Perfiles/.test(x.g)],["vid","Vidrio",x=>/^vid:/.test(x.key)],["acr","Acrílico",x=>/^acr:/.test(x.key)],["pvc","PVC",x=>x.key==="pvc"],["mel","Melamina",x=>/^mel:/.test(x.key)],["acc","Accesorios",x=>x.g==="Accesorios"]];
+function pdEnvAbrir(sel){const L=pedidoLineas(sel).filter(x=>x.pedir>0);if(!L.length){toast("No hay nada en Pedir");return}const E=envMap(sel),pend=L.filter(x=>!E[x.key]);
+  S.pdEnv={sel,on:new Set((pend.length?pend:L).map(x=>x.key))};openSheet(pdEnvHtml)}
+function pdEnvHtml(){const {sel,on}=S.pdEnv,L=pedidoLineas(sel).filter(x=>x.pedir>0),E=envMap(sel),G={},n=L.filter(x=>on.has(x.key)).length;L.forEach(x=>(G[x.g]=G[x.g]||[]).push(x));
+  const cats=PD_CATS.filter(c=>L.some(c[2])),ne=L.filter(x=>E[x.key]).length;
+  return `<div class="ios-acts-t">Enviar pedido<br><span>Marca lo que va en este envío</span></div><div style="padding:0 16px 16px">
+   <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><button class="btn sm" data-act="pd-env-c" data-v="todo">Todo</button>${cats.map(c=>`<button class="btn sm" data-act="pd-env-c" data-v="${c[0]}">Solo ${c[0]==="pvc"?"PVC":c[1].toLowerCase()}</button>`).join("")}<button class="btn sm" data-act="pd-env-c" data-v="nada">Ninguno</button></div>
+   ${Object.entries(G).map(([g,X])=>`<div class="sec-t">${esc(g)}</div><div class="panel ipanel">${X.map(x=>`<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox" data-pdenv="${esc(x.key)}" ${on.has(x.key)?"checked":""} style="width:22px;height:22px">
+     <span class="grow">${esc(x.txt(x.pedir))}</span>${E[x.key]?`<span class="small" style="color:var(--ok)">✓ enviado</span>`:""}</label>`).join("")}</div>`).join("")}
+   <button class="btn pri" data-act="pd-env-go" style="width:100%;margin-top:14px" ${n?"":"disabled"}>Enviar ${n} ítem${n===1?"":"s"}</button>
+   ${ne?`<button class="btn" data-act="pd-env-reset" style="width:100%;margin-top:8px">Quitar las marcas de «enviado» (${ne})</button>`:""}
+   <div class="small muted" style="margin-top:8px">Lo que envíes queda marcado «enviado», y la próxima vez salen marcados solo los que faltan.</div></div>`}
 function textoPedidoMat(L,sel="__prod"){return textoMat(`Pedido ${S.cfg.empresa.nombre} · ${selTitulo(sel)}`,L,x=>x.pedir)}
 function textoPedido(sel){return textoPedidoMat(pedidoLineas(sel),sel)}
 function textoCompra(){return textoPedido("__prod")}
@@ -3449,7 +3463,10 @@ document.addEventListener("click",async ev=>{
     case"pd-reset":{delete pedirMap(b.dataset.v||"__prod")[b.dataset.k];prodSave();render();break}
     case"pd-sugerido":{const sl=b.dataset.v||"__prod",M=pedirMap(sl);Object.keys(M).forEach(k=>delete M[k]);prodSave();render();toast("Todo quedó en lo sugerido");break}
     case"pd-det":{const x=pedidoLineas(b.dataset.v||"__prod").find(z=>z.key===b.dataset.k);if(x)openSheet(()=>pdDetHtml(x));break}
-    case"pd-enviar":{const sl=b.dataset.v||"__prod";compartirTexto(textoPedidoMat(pedidoLineas(sl),sl));break}
+    case"pd-enviar":pdEnvAbrir(b.dataset.v||"__prod");break;
+    case"pd-env-c":{const P=S.pdEnv;if(!P)break;const L=pedidoLineas(P.sel).filter(x=>x.pedir>0),v=b.dataset.v,c=PD_CATS.find(z=>z[0]===v);P.on=new Set(v==="todo"?L.map(x=>x.key):v==="nada"?[]:L.filter(c[2]).map(x=>x.key));refreshSheet();break}
+    case"pd-env-go":{const P=S.pdEnv;if(!P)break;const L=pedidoLineas(P.sel).filter(x=>x.pedir>0&&P.on.has(x.key));if(!L.length)break;const E=envMap(P.sel);L.forEach(x=>E[x.key]=1);prodSave();closeSheet();render();compartirTexto(textoPedidoMat(L,P.sel));break}
+    case"pd-env-reset":{const P=S.pdEnv;if(!P)break;const E=envMap(P.sel);Object.keys(E).forEach(k=>delete E[k]);prodSave();refreshSheet();break}
     case"c-tab":S.cTab=b.dataset.v;render();break;
     case"mat-fil":S.matFil=b.dataset.v;render();break;
     case"div6":{const it=S.itemTmp;if(!it)break;if(b.dataset.v==="1")it.div6={f:+b.dataset.f,m:+b.dataset.m};else delete it.div6;refreshSheet();break}
@@ -3714,6 +3731,7 @@ document.addEventListener("change",ev=>{const t=ev.target;
   if(t.dataset&&t.dataset.bod!==undefined){bodegaSet(t.dataset.bod,Math.max(0,num(t.value)||0));render();return}
   if(t.dataset&&t.dataset.let!==undefined){const [oid,i,u]=t.dataset.let.split("|");letraSet(oid,+i,+u,t.value);return}
   if(t.dataset&&t.dataset.pdt!==undefined){bodegaSet(t.dataset.pdt,Math.max(0,num(t.value)||0));render();return}
+  if(t.dataset&&t.dataset.pdenv!==undefined&&S.pdEnv){const k=t.dataset.pdenv;t.checked?S.pdEnv.on.add(k):S.pdEnv.on.delete(k);refreshSheet();return}
   if(t.dataset&&t.dataset.pdp!==undefined){pedirMap(t.dataset.sel||"__prod")[t.dataset.pdp]=Math.max(0,Math.round((num(t.value)||0)*100)/100);prodSave();render();return}
   if(t.dataset&&t.dataset.totMan!==undefined){totalManualSet(t.dataset.totMan,+String(t.value).replace(/\D/g,"")||0,t.dataset.cat||"");return}
   if(t.dataset&&t.dataset.vr&&/\.instalacion$/.test(t.dataset.vr)&&S.draft){const it=S.draft.items[+t.dataset.vr.split(".")[0]],v=Math.round(num(t.value));if(it&&v>0){delete it.instalacion;guardarInstTam(it,v);vidPanel()}return}
