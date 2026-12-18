@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.10.1";
+const APP_VER="2.11.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2732,7 +2732,10 @@ function bodNombre(k){const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
   if(k==="pvc")return ["Vidrio y láminas","PVC marmolizado","láminas"];if(k.startsWith("mel:"))return ["Vidrio y láminas","Melamina "+k.split("|").slice(1).join(" "),"láminas"];
   return ["Otros",k,""]}
 /* Lista pegada → vidrios de divisiones (fijo/móvil) y accesorios */
-function bodParse(txt,h){const V=[],A=[],X=[];String(txt||"").split(/\n+/).map(l=>l.trim()).filter(Boolean).forEach(l=>{
+function bodParse(txt,h){const V=[],A=[],X=[];let sec="";String(txt||"").split(/\n+/).map(l=>l.trim()).filter(Boolean).forEach(l=>{
+  /* También: un título "Fijos" o "Nave/Móviles/Puertas" y debajo líneas "cantidad-ancho" (2-66) */
+  const hd=/^(fijos?|naves?|m[oó]vil(?:es)?|puertas?)\s*:?$/i.exec(l);if(hd){sec=/^f/i.test(hd[1])?"fijo":"móvil";return}
+  const cr=/^(\d+(?:[.,]\d+)?)\s*[-x×*]\s*(\d+(?:[.,]\d+)?)\s*(?:cm)?$/i.exec(l);if(cr&&sec){const n=num(cr[1]),a=Math.round(num(cr[2])*10);if(n>0&&a>0)V.push({n,t:sec,a,h});else X.push(l+" (cantidad 0, no se agrega)");return}
   const m=/^(\d+(?:[.,]\d+)?)\s+(fijos?|m[oó]vil(?:es)?|puertas?)\s+(\d+(?:[.,]\d+)?)\s*(?:cm)?\s*$/i.exec(l);
   if(m){const n=num(m[1]),t=/^f/i.test(m[2])?"fijo":"móvil",a=Math.round(num(m[3])*10);if(n>0&&a>0)V.push({n,t,a,h});else if(!(n>0))X.push(l+" (cantidad 0, no se agrega)");return}
   const k=/^(\d+(?:[.,]\d+)?)\s+(.+)$/.exec(l);if(k&&num(k[1])>0){let nom=k[2].trim();if(/kit/i.test(nom))nom="Kit accesorios división";else nom=nom.charAt(0).toUpperCase()+nom.slice(1).toLowerCase();A.push({n:num(k[1]),nom});return}
@@ -2756,7 +2759,7 @@ function vBodega(){const B=bodega(),G={},CV=S.cfg.division.vidrios||[];Object.en
    <span class="small muted">Si es del vidrio de divisiones, entra al inventario de divisiones. Cuando una obra lleve esa misma medida, el pedido y los cortes te avisan que la tienes.</span></div>
   <div class="sec-t">Agregar desde una lista o factura</div>
   <div class="panel"><span class="small muted">Escribe o pega una línea por cosa: <b>cantidad, fijo/móvil (o puerta) y ancho</b>. Ej: "4 fijo 52", "6 móvil 50", "6 puerta 56". Lo que no sea vidrio (kits, tubos, burbujas…) entra como accesorio.</span>
-   <div class="field"><label for="bi-txt">Lista</label><textarea id="bi-txt" rows="6" placeholder="4 fijo 52&#10;6 móvil 50&#10;11 kits glasvitt">${esc(S.bodImp||"")}</textarea></div>
+   <div class="field"><label for="bi-txt">Lista</label><textarea id="bi-txt" rows="6" placeholder="Fijos&#10;2-66&#10;1-70&#10;Nave&#10;3-56&#10;11 kits glasvitt">${esc(S.bodImp||"")}</textarea></div>
    <div class="field"><label for="bi-h">Alto de esos vidrios (cm)</label><input id="bi-h" inputmode="decimal" value="${esc(S.bodImpH||String((CV[0]&&CV[0].alto)||190))}"></div>
    <button class="btn pri block" data-act="bod-imp">Revisar antes de agregar</button></div>
   ${orden.filter(g=>G[g]).map(g=>`<div class="sec-t">${g}</div><div class="panel ipanel">${G[g].sort((a,b)=>a.nom.localeCompare(b.nom,"es",{numeric:true})).map(fila).join("")}</div>`).join("")||`<div class="note info">La bodega está vacía.</div>`}`}
@@ -3478,11 +3481,14 @@ document.addEventListener("click",async ev=>{
     case"pd-recibido-undo":pdRecibirUndo(b.dataset.v);break;
     case"bod-imp":{S.bodImp=$("#bi-txt").value;S.bodImpH=$("#bi-h").value;const h=Math.round(num(S.bodImpH)*10);if(!(h>0)){toast("Escribe el alto");break}const P=bodParse(S.bodImp,h);if(!P.V.length&&!P.A.length){toast("No entendí ninguna línea");break}S.bodP=P;
       openSheet(()=>`<div class="sheet-h"><h2>Revisa antes de agregar</h2></div>
-       ${P.V.length?`<b>${esc(vidrioDivTxt())} · alto ${cm(h)} cm</b><div class="small">${P.V.map(x=>`<div>${x.n} ${x.t} ${cm(x.a)} × ${cm(x.h)}</div>`).join("")}</div>`:""}
+       ${P.V.length?(()=>{const T={};P.V.forEach(x=>{const k=x.t+"|"+x.a;T[k]=(T[k]||0)+x.n});const fila=t=>Object.entries(T).filter(([k])=>k.startsWith(t)).map(([k,n])=>[+k.split("|")[1],n]).sort((a,b)=>a[0]-b[0]).map(([a,n])=>`<span style="display:inline-block;min-width:74px">${n} de ${cm(a)}</span>`).join(" ");
+         const tf=P.V.filter(x=>x.t==="fijo").reduce((a,x)=>a+x.n,0),tm=P.V.filter(x=>x.t!=="fijo").reduce((a,x)=>a+x.n,0);
+         return `<b>${esc(vidrioDivTxt())} · alto ${cm(h)} cm</b><div class="small" style="margin:4px 0"><b>Fijos (${tf}):</b> ${fila("fijo")}</div><div class="small"><b>Móviles (${tm}):</b> ${fila("móvil")}</div>`})():""}
        ${P.A.length?`<b>Accesorios</b><div class="small">${P.A.map(x=>`<div>${nfm(x.n)} ${esc(x.nom)}</div>`).join("")}</div>`:""}
        ${P.X.length?`<div class="note">No se agregan: ${esc(P.X.join(" · "))}</div>`:""}
-       <div class="row"><button class="btn pri grow" data-act="bod-imp-ok">Agregar a la bodega</button><button class="btn grow" data-act="cerrar">Corregir</button></div>`);break}
-    case"bod-imp-ok":{const P=S.bodP;if(!P)break;P.V.forEach(x=>catSuma(x.a,x.h,x.n,x.t));const Q={};P.A.forEach(x=>Q["acc:"+x.nom]=(Q["acc:"+x.nom]||0)+x.n);bodegaSuma(Q,1);guardarCfg(S.cfg);S.bodImp="";S.bodP=null;closeSheet();render();toast("Agregado a la bodega");break}
+       ${P.V.length?`<button class="btn pri" style="width:100%" data-act="bod-imp-ok" data-v="rep">Reemplazar los templados de ${cm(h)} cm con esta lista</button><div class="small muted" style="margin:4px 0 10px">Úsalo cuando contaste lo que hay: lo de esta lista queda como el inventario de ${cm(h)} de alto (lo que no esté queda en 0).</div>`:""}
+       <div class="row"><button class="btn ${P.V.length?"":"pri "}grow" data-act="bod-imp-ok">Sumar a lo que hay</button><button class="btn grow" data-act="cerrar">Corregir</button></div>`);break}
+    case"bod-imp-ok":{const P=S.bodP;if(!P)break;if(b.dataset.v==="rep"){const hs=new Set(P.V.map(x=>x.h));(S.cfg.division.vidrios||[]).forEach(v=>{if(hs.has(Math.round(+v.alto*10))){v.stock=0;v.stockF=0;v.stockM=0}})}P.V.forEach(x=>catSuma(x.a,x.h,x.n,x.t));const Q={};P.A.forEach(x=>Q["acc:"+x.nom]=(Q["acc:"+x.nom]||0)+x.n);bodegaSuma(Q,1);if(S.cfgEdit)S.cfgEdit.division=clone(S.cfg.division);guardarCfg(S.cfg);S.bodImp="";S.bodP=null;closeSheet();render();toast(b.dataset.v==="rep"?"Inventario reemplazado":"Agregado a la bodega");break}
     case"bod-add-temp":{const vn=$("#bt-v").value,tg=$("#bt-t").value,a=Math.round(num($("#bt-a").value)*10),h=Math.round(num($("#bt-h").value)*10),c=Math.max(1,Math.round(num($("#bt-c").value)||1));
       if(!(a>0&&h>0)){toast("Escribe ancho y alto");break}if(vn===vidrioDivTxt()){catSuma(a,h,c,tg);guardarCfg(S.cfg);render();toast("Agregado al inventario de divisiones");break}const k="vid:"+vn+":"+cm(a)+" x "+cm(h)+(tg?" "+tg:"");bodegaSuma({[k]:c},1);guardarCfg(S.cfg);render();toast("Agregado a la bodega");break}
     case"prod-pedido":S.cortesObra="__prod";S.cortesCatId=null;S.cortesCat=null;S.cTab="pedido";go("cortes");break;
