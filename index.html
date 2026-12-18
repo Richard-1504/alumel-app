@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.11.0";
+const APP_VER="2.12.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2740,6 +2740,28 @@ function bodParse(txt,h){const V=[],A=[],X=[];let sec="";String(txt||"").split(/
   if(m){const n=num(m[1]),t=/^f/i.test(m[2])?"fijo":"móvil",a=Math.round(num(m[3])*10);if(n>0&&a>0)V.push({n,t,a,h});else if(!(n>0))X.push(l+" (cantidad 0, no se agrega)");return}
   const k=/^(\d+(?:[.,]\d+)?)\s+(.+)$/.exec(l);if(k&&num(k[1])>0){let nom=k[2].trim();if(/kit/i.test(nom))nom="Kit accesorios división";else nom=nom.charAt(0).toUpperCase()+nom.slice(1).toLowerCase();A.push({n:num(k[1]),nom});return}
   X.push(l)});return {V,A,X}}
+/* Pedido sugerido de templados según lo que rota: cuenta los vidrios de las divisiones aprobadas en los últimos meses
+   (los que se descontaron al aprobar) y sugiere tener para cubrir los próximos meses, menos lo que ya hay. */
+function rotacionTemplados(meses,cubre){const lim=new Date();lim.setMonth(lim.getMonth()-meses);const L=lim.toISOString().slice(0,10),U={};let prim=null,nObras=0;
+  for(const o of S.obras||[]){if(o.estado!=="produccion"&&o.estado!=="instalada")continue;const f=String(o.fechaAprobada||o.fecha||"").slice(0,10);if(!f||f<L)continue;
+    const m=o.invDesc&&Object.keys(o.invDesc).length?o.invDesc:vidriosInvObra(o);if(!Object.keys(m).length)continue;nObras++;if(!prim||f<prim)prim=f;
+    for(const [k,n] of Object.entries(m)){U[k]=(U[k]||0)+(+n||0)}}
+  const span=prim?Math.max(1,Math.min(meses,(Date.now()-new Date(prim+"T00:00").getTime())/(30.44*864e5))):meses;
+  const cat=S.cfg.division.vidrios||[],rows=Object.entries(U).map(([k,n])=>{const [t,med]=k.split("|"),[a,h]=med.split("x").map(x=>num(x));
+    const v=cat.find(v=>Math.abs(+v.ancho-a)<.01&&Math.abs(+v.alto-h)<.01),tiene=v?stTipo(v,t):0,sd=v?+v.stock||0:0,mes=n/span,meta=Math.ceil(mes*cubre-1e-9);
+    return {t,a,h,n,mes,tiene,sd,meta,pedir:Math.max(0,meta-tiene-sd)}}).sort((x,y)=>y.n-x.n||x.a-y.a);
+  return {rows,span,nObras}}
+function rotacionHtml(){const me=S.rotMeses||6,cu=S.rotCubre||2,R=rotacionTemplados(me,cu),opt=(id,v,L)=>`<select id="${id}" data-rot="${id}">${L.map(([x,t])=>`<option value="${x}"${x==v?" selected":""}>${t}</option>`).join("")}</select>`;
+  const tot=R.rows.reduce((a,r)=>a+r.pedir,0);
+  return `<div class="sec-t">Pedido sugerido según lo que más rota</div><div class="panel">
+   <div class="fgrid"><div class="field"><label for="rot-m">Mirar las ventas de</label>${opt("rot-m",me,[[3,"Últimos 3 meses"],[6,"Últimos 6 meses"],[12,"Último año"]])}</div>
+   <div class="field"><label for="rot-c">Tener para</label>${opt("rot-c",cu,[[1,"1 mes"],[2,"2 meses"],[3,"3 meses"]])}</div></div>
+   ${R.rows.length?`<div class="small muted" style="margin:4px 0 8px">${R.nObras} obra${R.nObras===1?"":"s"} con divisiones aprobadas${R.span<me-.5?` (hay datos de ${nfm(Math.round(R.span*10)/10)} meses)`:""}.</div>
+   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Medida</th><th class="n">Vendidos</th><th class="n">Al mes</th><th class="n">Tienes</th><th class="n">Pedir</th></tr></thead><tbody>
+   ${R.rows.map(r=>`<tr><td>${r.t==="fijo"?"Fijo":"Móvil"} ${cm(r.a*10)}${r.h!==190?" × "+cm(r.h*10):""}</td><td class="n">${r.n}</td><td class="n">${nfm(Math.round(r.mes*10)/10)}</td><td class="n">${r.tiene}${r.sd?`<span class="small muted"> +${r.sd}?</span>`:""}</td><td class="n"><b style="color:${r.pedir?"var(--acc,#c0782c)":"var(--muted)"}">${r.pedir}</b></td></tr>`).join("")}</tbody></table></div>
+   <div class="small muted" style="margin-top:6px">Pedir = lo que se vende al mes × ${cu} mes${cu>1?"es":""}, redondeado hacia arriba, menos lo que tienes.${R.rows.some(r=>r.sd)?' "+N?" son vidrios de esa medida sin definir si son fijo o móvil; se restan también.':""}</div>
+   ${tot?`<button class="btn pri block" data-act="rot-enviar" style="margin-top:10px">Enviar pedido sugerido (${tot})</button>`:`<div class="note" style="margin-top:8px">Con lo que tienes alcanza para ese tiempo.</div>`}`
+   :`<div class="small muted">Todavía no hay divisiones aprobadas en ese tiempo para calcular.</div>`}</div>`}
 function vBodega(){const B=bodega(),G={},CV=S.cfg.division.vidrios||[];Object.entries(B).filter(([k,n])=>+n>0).forEach(([k,n])=>{const [g,nom,u]=bodNombre(k);(G[g]=G[g]||[]).push({k,n,nom,u})});
   const orden=["Templados a la medida","Perfiles de aluminio","Vidrio y láminas","Accesorios","Otros"];
   const vids=[...new Set([vidrioDivTxt(),...S.cfg.vidrios.filter(aMedida).map(v=>v.nombre)])];
@@ -2750,6 +2772,7 @@ function vBodega(){const B=bodega(),G={},CV=S.cfg.division.vidrios||[];Object.en
   <div class="sec-t">Templados de divisiones · ${esc(vidrioDivTxt())}</div>
   <div class="panel ipanel">${CV.length?`<div class="pd-r" style="padding-top:6px;padding-bottom:4px"><div class="pd-n"><span class="small muted">Medida</span><span class="row small muted" style="gap:6px;flex:none"><span style="width:60px;text-align:center">Fijos</span><span style="width:60px;text-align:center">Móviles</span>${CV.some(v=>+v.stock>0)?`<span style="width:60px;text-align:center">Sin definir</span>`:""}</span></div></div>`+CV.map((v,i)=>`<div class="pd-r"><div class="pd-n" style="align-items:center"><b>${esc(String(v.ancho).replace(".",","))} × ${esc(String(v.alto).replace(".",","))}</b><span class="row" style="gap:6px;flex:none">${["stockF","stockM",...(CV.some(v=>+v.stock>0)?["stock"]:[])].map(f=>`<input class="pd-in" style="width:60px" inputmode="numeric" data-catst="${i}|${f}" value="${+v[f]||0}" aria-label="${f==="stockF"?"Fijos":f==="stockM"?"Móviles":"Sin definir"} de ${v.ancho} x ${v.alto}">`).join("")}</span></div></div>`).join(""):`<div class="muted small" style="padding:14px 16px">Aún no hay medidas. Agrégalas abajo.</div>`}</div>
   <span class="small muted">Es el mismo inventario de Ajustes → Divisiones. Al cotizar una división se escogen de aquí el fijo y el móvil (lo ideal: el móvil ${S.cfg.division.difMax??5} cm más ancho que el fijo; si no hay, con menos diferencia hasta iguales). Si no hay, igual te sugiere las medidas para pedirlas.</span>
+  ${rotacionHtml()}
   <div class="sec-t">Agregar templado</div>
   <div class="panel"><div class="fgrid"><div class="field"><label for="bt-v">Vidrio</label><select id="bt-v">${vids.map(v=>`<option>${esc(v)}</option>`).join("")}</select></div>
    <div class="field"><label for="bt-t">Tipo</label><select id="bt-t"><option value="fijo">Fijo</option><option value="móvil">Móvil</option><option value="">Sin definir</option></select></div>
@@ -3468,6 +3491,8 @@ document.addEventListener("click",async ev=>{
     case"pd-reset":{delete pedirMap(b.dataset.v||"__prod")[b.dataset.k];prodSave();render();break}
     case"pd-sugerido":{const sl=b.dataset.v||"__prod",M=pedirMap(sl);Object.keys(M).forEach(k=>delete M[k]);prodSave();render();toast("Todo quedó en lo sugerido");break}
     case"pd-det":{const x=pedidoLineas(b.dataset.v||"__prod").find(z=>z.key===b.dataset.k);if(x)openSheet(()=>pdDetHtml(x));break}
+    case"rot-enviar":{const R=rotacionTemplados(S.rotMeses||6,S.rotCubre||2),F=R.rows.filter(r=>r.pedir>0),g=t=>F.filter(r=>r.t===t).sort((a,b)=>a.a-b.a).map(r=>`${r.pedir} de ${cm(r.a*10)} × ${cm(r.h*10)}`).join("\n");
+      compartirTexto(`Pedido ${S.cfg.empresa.nombre} · ${vidrioDivTxt()}\n\nFijos:\n${g("fijo")||"—"}\n\nMóviles:\n${g("móvil")||"—"}`);break}
     case"pd-enviar":pdEnvAbrir(b.dataset.v||"__prod");break;
     case"pd-env-c":{const P=S.pdEnv;if(!P)break;const L=pedidoLineas(P.sel).filter(x=>x.pedir>0),v=b.dataset.v,c=PD_CATS.find(z=>z[0]===v);P.on=new Set(v==="todo"?L.map(x=>x.key):v==="nada"?[]:L.filter(c[2]).map(x=>x.key));refreshSheet();break}
     case"pd-env-go":{const P=S.pdEnv;if(!P)break;const L=pedidoLineas(P.sel).filter(x=>x.pedir>0&&P.on.has(x.key));if(!L.length)break;const E=envMap(P.sel);L.forEach(x=>E[x.key]=1);prodSave();closeSheet();render();compartirTexto(textoPedidoMat(L,P.sel));break}
@@ -3735,6 +3760,7 @@ function guardarPendiente(){const a=document.activeElement;if(a&&a.dataset&&(a.d
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")guardarPendiente()});
 window.addEventListener("pagehide",guardarPendiente);
 document.addEventListener("change",ev=>{const t=ev.target;
+  if(t.dataset&&t.dataset.rot){if(t.dataset.rot==="rot-m")S.rotMeses=+t.value;else S.rotCubre=+t.value;render();return}
   if(t.dataset&&t.dataset.catst!==undefined){const [ci,cf]=t.dataset.catst.split("|"),v=(S.cfg.division.vidrios||[])[+ci];if(v){v[cf||"stock"]=Math.max(0,Math.round(num(t.value)||0));if(S.cfgEdit)S.cfgEdit.division=clone(S.cfg.division);guardarCfg(S.cfg);render()}return}
   if(t.dataset&&t.dataset.bod!==undefined){bodegaSet(t.dataset.bod,Math.max(0,num(t.value)||0));render();return}
   if(t.dataset&&t.dataset.let!==undefined){const [oid,i,u]=t.dataset.let.split("|");letraSet(oid,+i,+u,t.value);return}
