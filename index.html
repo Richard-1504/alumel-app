@@ -2758,7 +2758,7 @@ function vBodega(){const B=bodega(),G={},CV=S.cfg.division.vidrios||[];Object.en
    <button class="btn pri block" data-act="bod-add-temp">Agregar a la bodega</button>
    <span class="small muted">Si es del vidrio de divisiones, entra al inventario de divisiones. Cuando una obra lleve esa misma medida, el pedido y los cortes te avisan que la tienes.</span></div>
   <div class="sec-t">Agregar desde una lista o factura</div>
-  <div class="panel"><span class="small muted">Escribe o pega una línea por cosa: <b>cantidad, fijo/móvil (o puerta) y ancho</b>. Ej: "4 fijo 52", "6 móvil 50", "6 puerta 56". Lo que no sea vidrio (kits, tubos, burbujas…) entra como accesorio.</span>
+  <div class="panel"><span class="small muted">Escribe o pega una línea por cosa: <b>cantidad, fijo/móvil (o puerta) y ancho</b>. Ej: "4 fijo 52", "6 móvil 50", "6 puerta 56". También sirve un título "Fijos" o "Nave" y debajo "2-66" (2 de 66). Lo que no sea vidrio (kits, tubos, burbujas…) entra como accesorio.</span>
    <div class="field"><label for="bi-txt">Lista</label><textarea id="bi-txt" rows="6" placeholder="Fijos&#10;2-66&#10;1-70&#10;Nave&#10;3-56&#10;11 kits glasvitt">${esc(S.bodImp||"")}</textarea></div>
    <div class="field"><label for="bi-h">Alto de esos vidrios (cm)</label><input id="bi-h" inputmode="decimal" value="${esc(S.bodImpH||String((CV[0]&&CV[0].alto)||190))}"></div>
    <button class="btn pri block" data-act="bod-imp">Revisar antes de agregar</button></div>
