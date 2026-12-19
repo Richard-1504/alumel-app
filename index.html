@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.14.1";
+const APP_VER="2.14.2";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2349,6 +2349,9 @@ function divInfo(it){const r=vidriosDivision(it),st=n=>n==null?"":` <span style=
   if(r.modo==="estandar"&&r.disponible===false)h+=`<div class="note">No hay en bodega con la regla (móvil hasta ${S.cfg.division.difMax??5} cm más ancho que el fijo). Estas son las medidas ideales para pedir.${r.alt6?`<br><b>En bodega hay fijo ${cm(r.alt6.f)} y móvil ${cm(r.alt6.m)}</b> (${cm(r.alt6.d)} cm de diferencia). <button class="btn sm pri" data-act="div6" data-v="1" data-f="${r.alt6.f}" data-m="${r.alt6.m}">Aprobar y usarlos</button>`:""}</div>`;
   if(r.auto&&r.alt6)h+=`<div class="note"><b>En bodega hay fijo ${cm(r.alt6.f)} y móvil ${cm(r.alt6.m)}</b> (${cm(r.alt6.d)} cm de diferencia). <button class="btn sm pri" data-act="div6" data-v="1" data-f="${r.alt6.f}" data-m="${r.alt6.m}">Aprobar y usarlos</button></div>`;
   if(r.auto)h+=`<div class="note">Ninguna medida estándar de ${cm(it.alto)} cm de alto sirve para este ancho, así que se cotiza para mandar a hacer.</div>`;
+  /* De dónde sale: lo que dice la bodega para esas medidas (fijo / móvil / sin definir) */
+  if(r.modo==="estandar"&&!r.sinCatalogo){const b=w=>{const v=catVid(w,it.alto||0);return v?`fijos ${+v.stockF||0} · móviles ${+v.stockM||0}${+v.stock?` · sin definir ${+v.stock}`:""}`:"no está en la bodega"};
+    h+=`<div class="small muted">Bodega ahora: ${cm(r.fijo)} → ${b(r.fijo)}${r.movil!==r.fijo?` · ${cm(r.movil)} → ${b(r.movil)}`:""}</div>`}
   if(r.sinCatalogo)h+=`<div class="small muted">Aún no hay medidas en el inventario; se usan vidrios de ${S.cfg.division.paso} en ${S.cfg.division.paso} cm. Agrégalas en Ajustes.</div>`;
   return h}
 function cocinaCampos(it){const f=it.forma||"recta",seg=(k,opts,v)=>`<div class="seg">${opts.map(([o,t])=>`<button data-act="it-set" data-k="${k}" data-v="${o}" aria-pressed="${v===o}">${t}</button>`).join("")}</div>`;
