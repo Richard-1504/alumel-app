@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.14.0";
+const APP_VER="2.14.1";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2769,6 +2769,22 @@ function rotacionTemplados(meses,cubre){const lim=new Date();lim.setMonth(lim.ge
   const rows=[...W].sort((a,b)=>a-b).map(a=>{const en=conS&&a>=de-1e-9&&a<=ha+1e-9,c=t=>{const n=U[t+"|"+a]||0,mes=n/span,min=en?(+(t==="fijo"?sv.minF:sv.minM)||0):0,meta=Math.max(Math.ceil(mes*cubre-1e-9),min),tiene=T[t+"|"+a]||0;return {n,mes,meta,tiene,pedir:Math.max(0,meta-tiene)}};
     const F=c("fijo"),M=c("móvil"),sd=T["sd|"+a]||0;let r=sd;const quita=x=>{const q=Math.min(r,x.pedir);x.pedir-=q;r-=q};quita(F);quita(M);return {a,h:H,F,M,sd}});
   return {rows,span,nObras,conS}}
+/* Vidrios apartados (descontados al aprobar) de obras aprobadas que no se han instalado */
+const obrasApartan=()=>(S.obras||[]).filter(o=>o.estado==="produccion"&&o.invDesc&&Object.keys(o.invDesc).length).sort((a,b)=>String(a.fechaAprobada||"").localeCompare(String(b.fechaAprobada||"")));
+/* Toma la bodega como el conteo real (todo lo que hay, también lo apartado) y le resta lo apartado de cada obra en orden de aprobación.
+   Si para una obra ya no alcanza, se le deja apartado solo lo que hay: el resto queda «a pedir». */
+async function ajustarApartados(){const ch=[];for(const o of obrasApartan()){const nd={};for(const [k,n] of Object.entries(o.invDesc)){const [t,med]=k.split("|"),[a,h]=med.split("x").map(x=>Math.round(num(x)*10));
+    const v=catVid(a,h),hay=v?stTipo(v,t)+(+v.stock||0):0,tm=Math.min(+n||0,hay);if(tm>0){catSuma(a,h,-tm,t);nd[k]=tm}}
+  /* lo que quedó apartado vuelve a la bodega y la obra escoge otra vez con lo que hay de verdad */
+  if(JSON.stringify(nd)!==JSON.stringify(o.invDesc)){for(const [k,n] of Object.entries(nd)){const [t,med]=k.split("|"),[a,h]=med.split("x").map(x=>Math.round(num(x)*10));catSuma(a,h,n,t)}
+    DIVR=new WeakMap();const inv=vidriosInvObra({...o,invDesc:null});for(const [k,n] of Object.entries(inv)){const [t,med]=k.split("|"),[a,h]=med.split("x").map(x=>Math.round(num(x)*10));catSuma(a,h,-n,t)}
+    ch.push([o,inv])}}
+  for(const [o,nd] of ch){try{await guardar("obras",o.id,{...o,invDesc:Object.keys(nd).length?nd:null})}catch(e){}}return ch.length}
+function apartadosHtml(){const L=obrasApartan();if(!L.length)return "";
+  return `<div class="sec-t">Apartados para obras aprobadas</div><div class="panel"><div class="small muted" style="margin-bottom:6px">Ya se descontaron de la bodega al aprobar. Se devuelven si la obra vuelve a cotización o se anula.</div>
+   ${L.map(o=>`<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(tituloObra(o))}</b><div class="small">${Object.entries(o.invDesc).map(([k,n])=>{const [t,med]=k.split("|");return n+" "+t+" "+med.replace("x"," × ")}).join(" · ")}</div></div>`).join("")}
+   <button class="btn block" data-act="aj-apart" style="margin-top:10px">Mi conteo incluye lo apartado: ajustar</button>
+   <div class="small muted" style="margin-top:4px">Úsalo después de reemplazar la bodega con un conteo donde contaste también los vidrios apartados. A cada obra le deja apartado solo lo que de verdad hay.</div></div>`}
 function rotacionHtml(){const me=S.rotMeses||6,cu=S.rotCubre||2,sv=surt(),R=rotacionTemplados(me,cu),opt=(id,v,L)=>`<select id="${id}" data-rot="${id}">${L.map(([x,t])=>`<option value="${x}"${x==v?" selected":""}>${t}</option>`).join("")}</select>`,
     ni=(id,v,ph)=>`<input id="${id}" data-rot="${id}" inputmode="decimal" value="${v===""||v==null?"":nfm(+v)}" placeholder="${ph||""}">`;
   const tot=R.rows.reduce((a,r)=>a+r.F.pedir+r.M.pedir,0),cel=x=>`<b style="color:${x.pedir?"var(--acc,#c0782c)":"var(--muted)"}">${x.pedir?"+"+x.pedir:"—"}</b> <span class="small muted">(${x.tiene})${x.n?" · "+x.n+"v":""}</span>`;
@@ -2794,6 +2810,7 @@ function vBodega(){const B=bodega(),G={},CV=S.cfg.division.vidrios||[];Object.en
   <div class="sec-t">Templados de divisiones · ${esc(vidrioDivTxt())}</div>
   <div class="panel ipanel">${CV.length?`<div class="pd-r" style="padding-top:6px;padding-bottom:4px"><div class="pd-n"><span class="small muted">Medida</span><span class="row small muted" style="gap:6px;flex:none"><span style="width:60px;text-align:center">Fijos</span><span style="width:60px;text-align:center">Móviles</span>${CV.some(v=>+v.stock>0)?`<span style="width:60px;text-align:center">Sin definir</span>`:""}</span></div></div>`+CV.map((v,i)=>`<div class="pd-r"><div class="pd-n" style="align-items:center"><b>${esc(String(v.ancho).replace(".",","))} × ${esc(String(v.alto).replace(".",","))}</b><span class="row" style="gap:6px;flex:none">${["stockF","stockM",...(CV.some(v=>+v.stock>0)?["stock"]:[])].map(f=>`<input class="pd-in" style="width:60px" inputmode="numeric" data-catst="${i}|${f}" value="${+v[f]||0}" aria-label="${f==="stockF"?"Fijos":f==="stockM"?"Móviles":"Sin definir"} de ${v.ancho} x ${v.alto}">`).join("")}</span></div></div>`).join(""):`<div class="muted small" style="padding:14px 16px">Aún no hay medidas. Agrégalas abajo.</div>`}</div>
   <span class="small muted">Es el mismo inventario de Ajustes → Divisiones. Al cotizar una división se escogen de aquí el fijo y el móvil (lo ideal: el móvil ${S.cfg.division.difMax??5} cm más ancho que el fijo; si no hay, con menos diferencia hasta iguales). Si no hay, igual te sugiere las medidas para pedirlas.</span>
+  ${apartadosHtml()}
   ${rotacionHtml()}
   <div class="sec-t">Agregar templado</div>
   <div class="panel"><div class="fgrid"><div class="field"><label for="bt-v">Vidrio</label><select id="bt-v">${vids.map(v=>`<option>${esc(v)}</option>`).join("")}</select></div>
@@ -3513,6 +3530,7 @@ document.addEventListener("click",async ev=>{
     case"pd-reset":{delete pedirMap(b.dataset.v||"__prod")[b.dataset.k];prodSave();render();break}
     case"pd-sugerido":{const sl=b.dataset.v||"__prod",M=pedirMap(sl);Object.keys(M).forEach(k=>delete M[k]);prodSave();render();toast("Todo quedó en lo sugerido");break}
     case"pd-det":{const x=pedidoLineas(b.dataset.v||"__prod").find(z=>z.key===b.dataset.k);if(x)openSheet(()=>pdDetHtml(x));break}
+    case"aj-apart":confirmar("Se toma la bodega como lo que contaste (incluyendo lo apartado) y a cada obra aprobada se le deja apartado solo lo que de verdad hay.","Ajustar",async()=>{const n=await ajustarApartados();if(S.cfgEdit)S.cfgEdit.division=clone(S.cfg.division);guardarCfg(S.cfg);DIVR=new WeakMap();render();toast(n?n+" obra(s) ajustada(s)":"Todo cuadraba")});break;
     case"rot-enviar":{const R=rotacionTemplados(S.rotMeses||6,S.rotCubre||2),g=t=>R.rows.filter(r=>r[t].pedir>0).map(r=>`${r[t].pedir} de ${nfm(r.a)} × ${nfm(r.h)}`).join("\n");
       compartirTexto(`Pedido ${S.cfg.empresa.nombre} · ${vidrioDivTxt()}\n\nFijos:\n${g("F")||"—"}\n\nMóviles:\n${g("M")||"—"}`);break}
     case"pd-enviar":pdEnvAbrir(b.dataset.v||"__prod");break;
