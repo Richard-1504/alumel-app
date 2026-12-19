@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.13.0";
+const APP_VER="2.14.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -919,9 +919,22 @@ function despiecePuerta(it,P,acc,T){
 
 /* División recta en vidrio templado: dos vidrios en múltiplos de 5 cm que se traslapan al menos 1 cm;
    anchos lo más parejos posible y el más ancho es el móvil */
-function vidriosDivision(it){const dv=S.cfg.division||{},A=anchoEf(it),H=it.alto||0,tr=(+dv.traslape||1)*10,paso=(+dv.paso||5)*10;
+/* Las divisiones de una misma cotización se reparten la bodega en orden: si la primera usa el único fijo de 60, la segunda ya no lo cuenta.
+   Una obra aprobada ya descontó sus vidrios (invDesc): se le devuelven para que vuelva a escoger los mismos. */
+let DIVR=new WeakMap();
+function divUsoIni(o){const U={F:{},M:{},A:{}};for(const [k,n] of Object.entries(o?.invDesc||{})){const [t,med]=k.split("|"),w=Math.round(num(med.split("x")[0])*10),T=t==="fijo"?"F":"M";U[T][w]=(U[T][w]||0)-(+n||0)}return U}
+function divConsumir(U,r,it){if(!r||!r.disponible||r.modo!=="estandar")return;const q=Math.max(1,+it.cant||1);
+  for(const [T,w] of [["F",r.fijo],["M",r.movil]]){const k=T==="F"?"stockF":"stockM";for(let j=0;j<q;j++){const v=(S.cfg.division.vidrios||[]).filter(v=>Math.round(+v.ancho*10)===w&&Math.abs(+v.alto*10-(it.alto||0))<1);
+    const tipo=v.reduce((a,x)=>a+(+x[k]||0),0)-(U[T][w]||0);if(tipo>0)U[T][w]=(U[T][w]||0)+1;else U.A[w]=(U.A[w]||0)+1}}}
+function asigDiv(items,o){const D=(items||[]).filter(it=>it&&it.tipo==="division"&&!it.fuera&&!(it.precioManual>0));if(D.length&&D.every(it=>DIVR.has(it)))return null;  // ya repartido en este dibujo (no se repite con sub-listas)
+  const U=divUsoIni(o);for(const it of items||[]){if(!it||it.tipo!=="division"||it.fuera||it.precioManual>0)continue;const r=vidriosDivision(it,U,true);DIVR.set(it,r);divConsumir(U,r,it)}return U}
+function vidriosDivision(it,U,fresco){if(!U&&!fresco){const c=DIVR.get(it);if(c)return c;
+    if(S.itemTmp===it&&S.draft){U=divUsoIni(S.draft);(S.draft.items||[]).forEach((x,j)=>{if(S.itemIdx!=null&&j>=S.itemIdx||x.tipo!=="division"||x.fuera||x.precioManual>0)return;divConsumir(U,vidriosDivision(x,U,true),x)})}}
+  const dv=S.cfg.division||{},A=anchoEf(it),H=it.alto||0,tr=(+dv.traslape||1)*10,paso=(+dv.paso||5)*10,pasoP=Math.max(1,+(dv.surtido?.paso)||+dv.paso||5)*10;
   const cat=(dv.vidrios||[]).filter(v=>+v.ancho>0&&Math.abs(+v.alto*10-H)<1),hayCat=(dv.vidrios||[]).length>0;
   let alt6=null;if(it.divModo!=="especial"&&cat.length){const st={},SF={},SM={},SA={};for(const v of cat){const w=Math.round(+v.ancho*10);SF[w]=(SF[w]||0)+(+v.stockF||0);SM[w]=(SM[w]||0)+(+v.stockM||0);SA[w]=(SA[w]||0)+(+v.stock||0);st[w]=1}
+    if(U){for(const w in U.F)SF[w]=(SF[w]||0)-U.F[w];for(const w in U.M)SM[w]=(SM[w]||0)-U.M[w];for(const w in U.A)SA[w]=(SA[w]||0)-U.A[w];
+      for(const w of Object.keys(SF))if(SF[w]<0){SA[w]=(SA[w]||0)+SF[w];SF[w]=0}for(const w of Object.keys(SM))if(SM[w]<0){SA[w]=(SA[w]||0)+SM[w];SM[w]=0}}
     /* Regla: el móvil 5 cm más ancho que el fijo. Si no hay en bodega, se busca con menos diferencia hasta que sean iguales.
        Si tampoco, se mira si hay con 6 cm de diferencia (eso lo tienes que aprobar). Si no hay nada, se sugiere la ideal para pedir. */
     const ws=Object.keys(st).map(Number),ideal=(+(dv.difMax??5))*10,maxAp=ideal+10,
@@ -934,7 +947,9 @@ function vidriosDivision(it){const dv=S.cfg.division||{},A=anchoEf(it),H=it.alto
     const enStock=cands.filter(c=>c.disp&&c.ok&&c.d<=ideal).sort(orden);if(enStock.length)return out(enStock[0]);
     const c6=cands.filter(c=>c.disp&&c.ok&&c.d>ideal).sort((a,b)=>(a.f+a.m)-(b.f+b.m))[0];
     if(c6&&it.div6&&+it.div6.f===c6.f&&+it.div6.m===c6.m)return out(c6,{aprobado6:true});alt6=c6||null;
-    const pedir=cands.filter(c=>c.d<=ideal&&c.ok).sort(orden)[0];
+    /* Para pedir: solo medidas que vende el proveedor (de N en N cm, Ajustes / Bodega) */
+    const PG=[];for(let w=pasoP*Math.ceil(300/pasoP);w<=A+trMax;w+=pasoP)PG.push(w);const cP=[];for(const f of PG)for(const m of PG){const d=m-f;if(d<0||d>ideal||f+m<A+tr||f+m>A+trMax)continue;cP.push({f,m,d,disp:false,ok:true})}
+    const pedir=cP.sort(orden)[0]||cands.filter(c=>c.d<=ideal&&c.ok).sort(orden)[0];
     if(pedir)return out(pedir,{alt6:c6||null})}
   /* Sin catálogo (o nada en rango): medidas de cada "paso" con la misma regla */
   const id5=(+(dv.difMax??5))*10,trM=Math.max(tr,(+(dv.traslapeMax??5))*10),G=[];for(let w=paso;w<=A+trM;w+=paso)G.push(w);
@@ -1181,7 +1196,7 @@ function instDe(tipo){const t=S.cfg.instalacionTipo||{};if(tipo==="vidrio")retur
 function precioRod(tipo,rod){const k=rod==="abb"?"abb":"nylon",r=S.cfg.series[tipo]?.rod;return +(r&&r[k]!=null?r[k]:S.cfg.rodamientos[k])||0}
 /* Vidrio por láminas: se decide por referencia en la cotización; si no se ha escogido, sigue la opción general */
 const vidrioPorLam=(opts,id)=>{if(opts&&opts.area==="vidrios")return false;const m=(opts.vidrioModo||{})[id];return m?m==="lam":!!opts.vidrioLamina};
-function calcCot(items,opts){opts=opts||{};
+function calcCot(items,opts){opts=opts||{};if((items||[]).some(x=>x&&x.tipo==="division"))asigDiv(items,opts.invDesc?opts:null);
   const accDet={},cfg=S.cfg,lin=items.map(()=>({perf:0,vid:0,acc:0,inst:0,tab:0})),pools={},cielo=[],marmo=[],vpz={},melP=[],fonP=[];const marmoMedia=opts.marmoMedia!==false;
   items.forEach((it,i)=>{
     const q=it.cant||1;if(it.fuera){lin[i].fuera=true;return}if(it.precioManual>0){lin[i].manual=true;return}
@@ -1696,7 +1711,7 @@ window.addEventListener("popstate",()=>{if(S.ignPop){S.ignPop=false;return}if(S.
 const CHEV=`<svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2L2 10l8 8"/></svg>`;
 function backLbl(){const p=S.hist[S.hist.length-1];return ({obras:"Obras",cotizar:"Cotizar",cobros:"Cobros",cobro:"Cuenta",clientes:"Clientes",cliente:"Cliente",ajustes:"Ajustes",cortes:"Cortes",obra:"Cotización",prod:"Producción"})[p?.[0]]||"Atrás"}
 const backBtn=()=>`<button class="nav-back solo" data-act="atras">${CHEV}${esc(backLbl())}</button>`;
-function render(){
+function render(){DIVR=new WeakMap();
   const sinNav=S.view==="login"||S.view==="cargando";document.querySelector("nav.tabs").hidden=sinNav;document.querySelector("[data-v=ajustes].icon-btn").hidden=sinNav;
   document.querySelectorAll(".tab").forEach(t=>{const v=t.dataset.v,cur=S.view;
     const map={obra:"obras",cliente:"clientes",cobro:"cobros"};t.setAttribute("aria-current",(map[cur]||cur)===v?"page":"false")});
@@ -1883,7 +1898,7 @@ function itemFicha(ctx,i){const o=ctx==="__draft"?S.draft:obra(ctx),it=o?.items?
    ${lin&&!it.fuera&&!(it.precioManual>0)&&it.tipo!=="otro"?valorDet(it):""}
    ${lin&&!it.fuera?`<div class="row sp" style="margin-top:4px"><span class="eyebrow">Valor</span><b class="num" style="font-size:18px">${money(lin.total)}${q>1?` <span class="small muted">(${money(lin.total/q)} c/u)</span>`:""}</b></div>`:""}
    ${ed?`<div class="row"><button class="btn pri grow" data-act="${ctx==="__draft"?"editar-item":"item-editar"}" data-id="${esc(ctx)}" data-i="${i}">Editar ítem</button><button class="btn grow" data-act="cerrar">Cerrar</button></div>`:""}`)}
-function tablaItems(items,calc,editable,cong,ctx,opts,cat){
+function tablaItems(items,calc,editable,cong,ctx,opts,cat){asigDiv(items,opts&&opts.items===items?opts:ctx&&ctx!=="__draft"?obra(ctx):S.draft);
   if(!items.length)return `<div class="muted small">Todavía no hay ítems.</div>`;
   const multi=new Set(items.map(catDe)).size>1;let orden=items.map((it,i)=>[it,i]);if(multi)orden.sort((a,b)=>CAT_ORD(catDe(a[0]))-CAT_ORD(catDe(b[0]))||a[1]-b[1]);if(cat)orden=orden.filter(([it])=>catDe(it)===cat);
   const sub=k=>items.reduce((a,it,i)=>a+(!it.fuera&&catDe(it)===k?(calc.lineas?.[i]?.total||0):0),0);let prevK=null;
@@ -1899,7 +1914,7 @@ function tablaItems(items,calc,editable,cong,ctx,opts,cat){
       ${st?`<input type="checkbox" class="sel-chk" data-act="sel-item" data-ctx="${esc(ctx)}" data-i="${i}" ${it.fuera?"":"checked"} aria-label="Incluir ítem ${i+1} en la cotización">`:""}
       ${miniatura(it)?`<div class="it-thumb" role="img" aria-label="${esc(medidaLbl(it,true))}">${miniatura(it)}</div>`:""}
       <div class="irow-m"><div class="irow-t">${it.n?`<span class="vchip-n" style="margin-right:4px">${it.n}</span>`:""}${esc(describeItem(it))}</div>
-        <div class="small muted">${esc([detalleItem(it),TIPOS[it.tipo]?.serie?"rodamiento "+(it.rod==="abb"?"ABB":"nylon"):"",it.ubicacion||""].filter(Boolean).join(" · "))}</div>${notaHtml(it)}
+        <div class="small muted">${esc([detalleItem(it),TIPOS[it.tipo]?.serie?"rodamiento "+(it.rod==="abb"?"ABB":"nylon"):"",it.ubicacion||""].filter(Boolean).join(" · "))}${it.tipo==="division"&&!it.fuera?(r=>r.modo==="estandar"&&!r.sinCatalogo?` <span style="color:${r.disponible?"var(--ok)":"var(--warn)"};font-weight:600">· ${r.disponible?"✓ en bodega":"a pedir"}</span>`:"")(vidriosDivision(it)):""}</div>${notaHtml(it)}
         <div class="irow-b"><span class="small num">${miniatura(it)||!medidaLbl(it)?"":medidaLbl(it)+" · "}<b>× ${it.cant}</b>${letT(it,i)}${it.tipo==="otro"?` <span class="muted">· ${money(+it.precioManual||0)} c/u</span>`:it.precioManual>0?` <span class="muted">· manual</span>`:""}</span><span class="irow-v">${val(it,i)}${solo(it,i)}</span></div></div>
       <div class="irow-r">${acc?`<button class="it-mas" data-act="item-menu" data-id="${esc(ctx||"__draft")}" data-i="${i}" aria-label="Opciones del ítem ${i+1}" title="Opciones"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`:""}</div>
     </div></div>`}).join("")}</div>`;
@@ -2125,8 +2140,8 @@ function panelBorradores(){const L=[...S.borradores].filter(enArea).sort((a,b)=>
    <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm pri" data-act="continuar-borrador" data-id="${b.id}">Continuar</button><button class="btn sm danger" data-act="borrar-borrador" data-id="${b.id}">Descartar</button></div></div></div>`}).join("")}</div></div>`}
 function nuevoDraft(){return {area:S.area,id:null,clienteId:"",nombre:"",direccion:"",estado:"cotizacion",fecha:hoy(),notas:"",items:[]}}
 /* Vidrios estándar de divisiones que usa una obra: {"60x190":2,...} */
-function vidriosInvObra(o){const m={};for(const it of o.items||[]){if(it.fuera||it.tipo!=="division"||it.precioManual>0)continue;const r=vidriosDivision(it);
-  if(r.modo!=="estandar"||r.sinCatalogo)continue;for(const [t,w] of [["fijo",r.fijo],["móvil",r.movil]]){const k=t+"|"+cm(w)+"x"+cm(it.alto);m[k]=(m[k]||0)+(it.cant||1)}}return m}
+function vidriosInvObra(o){asigDiv(o.items,o);const m={};for(const it of o.items||[]){if(it.fuera||it.tipo!=="division"||it.precioManual>0)continue;const r=vidriosDivision(it);
+  if(r.modo!=="estandar"||r.sinCatalogo||!r.disponible)continue;for(const [t,w] of [["fijo",r.fijo],["móvil",r.movil]]){const k=t+"|"+cm(w)+"x"+cm(it.alto);m[k]=(m[k]||0)+(it.cant||1)}}return m}
 /* Suma o resta en una lista de medidas: fijo → stockF, móvil → stockM, sin tipo → stock. Al restar se usa primero el del tipo y luego el "sin definir". */
 function invMover(L,a,h,tipo,n){let v=L.find(v=>Math.abs(+v.ancho*10-a)<1&&Math.abs(+v.alto*10-h)<1);
   if(!v){if(n<=0)return;v={ancho:a/10,alto:h/10,stock:0,stockF:0,stockM:0};L.push(v);L.sort((x,y)=>+x.alto-+y.alto||+x.ancho-+y.ancho)}
