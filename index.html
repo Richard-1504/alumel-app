@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.14.2";
+const APP_VER="2.15.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2776,18 +2776,17 @@ function rotacionTemplados(meses,cubre){const lim=new Date();lim.setMonth(lim.ge
 const obrasApartan=()=>(S.obras||[]).filter(o=>o.estado==="produccion"&&o.invDesc&&Object.keys(o.invDesc).length).sort((a,b)=>String(a.fechaAprobada||"").localeCompare(String(b.fechaAprobada||"")));
 /* Toma la bodega como el conteo real (todo lo que hay, también lo apartado) y le resta lo apartado de cada obra en orden de aprobación.
    Si para una obra ya no alcanza, se le deja apartado solo lo que hay: el resto queda «a pedir». */
-async function ajustarApartados(){const ch=[];for(const o of obrasApartan()){const nd={};for(const [k,n] of Object.entries(o.invDesc)){const [t,med]=k.split("|"),[a,h]=med.split("x").map(x=>Math.round(num(x)*10));
-    const v=catVid(a,h),hay=v?stTipo(v,t)+(+v.stock||0):0,tm=Math.min(+n||0,hay);if(tm>0){catSuma(a,h,-tm,t);nd[k]=tm}}
-  /* lo que quedó apartado vuelve a la bodega y la obra escoge otra vez con lo que hay de verdad */
-  if(JSON.stringify(nd)!==JSON.stringify(o.invDesc)){for(const [k,n] of Object.entries(nd)){const [t,med]=k.split("|"),[a,h]=med.split("x").map(x=>Math.round(num(x)*10));catSuma(a,h,n,t)}
-    DIVR=new WeakMap();const inv=vidriosInvObra({...o,invDesc:null});for(const [k,n] of Object.entries(inv)){const [t,med]=k.split("|"),[a,h]=med.split("x").map(x=>Math.round(num(x)*10));catSuma(a,h,-n,t)}
-    ch.push([o,inv])}}
-  for(const [o,nd] of ch){try{await guardar("obras",o.id,{...o,invDesc:Object.keys(nd).length?nd:null})}catch(e){}}return ch.length}
+/* Después de un conteo (Reemplazar): la bodega es TODO lo que hay, también lo de obras aprobadas sin instalar.
+   Se borra lo apartado de antes y cada obra aprobada (de la más vieja a la más nueva) vuelve a apartar de lo contado; lo que no alcance queda «a pedir». */
+async function reapartarDesdeConteo(){const ch=[];for(const o of (S.obras||[]).filter(o=>o.invDesc&&Object.keys(o.invDesc).length&&o.estado!=="produccion"))ch.push([o,null]);
+  const act=(S.obras||[]).filter(o=>o.estado==="produccion"&&(o.items||[]).some(it=>it.tipo==="division")).sort((a,b)=>String(a.fechaAprobada||"").localeCompare(String(b.fechaAprobada||"")));
+  for(const o of act){DIVR=new WeakMap();const inv=vidriosInvObra({...o,invDesc:null});for(const [k,n] of Object.entries(inv)){const [t,med]=k.split("|"),[a,h]=med.split("x").map(x=>Math.round(num(x)*10));catSuma(a,h,-n,t)}
+    ch.push([o,Object.keys(inv).length?inv:null])}
+  DIVR=new WeakMap();for(const [o,nd] of ch){try{await guardar("obras",o.id,{...o,invDesc:nd})}catch(e){}}return act.length}
 function apartadosHtml(){const L=obrasApartan();if(!L.length)return "";
   return `<div class="sec-t">Apartados para obras aprobadas</div><div class="panel"><div class="small muted" style="margin-bottom:6px">Ya se descontaron de la bodega al aprobar. Se devuelven si la obra vuelve a cotización o se anula.</div>
    ${L.map(o=>`<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(tituloObra(o))}</b><div class="small">${Object.entries(o.invDesc).map(([k,n])=>{const [t,med]=k.split("|");return n+" "+t+" "+med.replace("x"," × ")}).join(" · ")}</div></div>`).join("")}
-   <button class="btn block" data-act="aj-apart" style="margin-top:10px">Mi conteo incluye lo apartado: ajustar</button>
-   <div class="small muted" style="margin-top:4px">Úsalo después de reemplazar la bodega con un conteo donde contaste también los vidrios apartados. A cada obra le deja apartado solo lo que de verdad hay.</div></div>`}
+   <div class="small muted" style="margin-top:6px">Al reemplazar la bodega con un conteo, cuenta todo lo que hay (también lo de estas obras): la app vuelve a apartar sola.</div></div>`}
 function rotacionHtml(){const me=S.rotMeses||6,cu=S.rotCubre||2,sv=surt(),R=rotacionTemplados(me,cu),opt=(id,v,L)=>`<select id="${id}" data-rot="${id}">${L.map(([x,t])=>`<option value="${x}"${x==v?" selected":""}>${t}</option>`).join("")}</select>`,
     ni=(id,v,ph)=>`<input id="${id}" data-rot="${id}" inputmode="decimal" value="${v===""||v==null?"":nfm(+v)}" placeholder="${ph||""}">`;
   const tot=R.rows.reduce((a,r)=>a+r.F.pedir+r.M.pedir,0),cel=x=>`<b style="color:${x.pedir?"var(--acc,#c0782c)":"var(--muted)"}">${x.pedir?"+"+x.pedir:"—"}</b> <span class="small muted">(${x.tiene})${x.n?" · "+x.n+"v":""}</span>`;
@@ -3533,7 +3532,6 @@ document.addEventListener("click",async ev=>{
     case"pd-reset":{delete pedirMap(b.dataset.v||"__prod")[b.dataset.k];prodSave();render();break}
     case"pd-sugerido":{const sl=b.dataset.v||"__prod",M=pedirMap(sl);Object.keys(M).forEach(k=>delete M[k]);prodSave();render();toast("Todo quedó en lo sugerido");break}
     case"pd-det":{const x=pedidoLineas(b.dataset.v||"__prod").find(z=>z.key===b.dataset.k);if(x)openSheet(()=>pdDetHtml(x));break}
-    case"aj-apart":confirmar("Se toma la bodega como lo que contaste (incluyendo lo apartado) y a cada obra aprobada se le deja apartado solo lo que de verdad hay.","Ajustar",async()=>{const n=await ajustarApartados();if(S.cfgEdit)S.cfgEdit.division=clone(S.cfg.division);guardarCfg(S.cfg);DIVR=new WeakMap();render();toast(n?n+" obra(s) ajustada(s)":"Todo cuadraba")});break;
     case"rot-enviar":{const R=rotacionTemplados(S.rotMeses||6,S.rotCubre||2),g=t=>R.rows.filter(r=>r[t].pedir>0).map(r=>`${r[t].pedir} de ${nfm(r.a)} × ${nfm(r.h)}`).join("\n");
       compartirTexto(`Pedido ${S.cfg.empresa.nombre} · ${vidrioDivTxt()}\n\nFijos:\n${g("F")||"—"}\n\nMóviles:\n${g("M")||"—"}`);break}
     case"pd-enviar":pdEnvAbrir(b.dataset.v||"__prod");break;
@@ -3554,9 +3552,9 @@ document.addEventListener("click",async ev=>{
          return `<b>${esc(vidrioDivTxt())} · alto ${cm(h)} cm</b><div class="small" style="margin:4px 0"><b>Fijos (${tf}):</b> ${fila("fijo")}</div><div class="small"><b>Móviles (${tm}):</b> ${fila("móvil")}</div>`})():""}
        ${P.A.length?`<b>Accesorios</b><div class="small">${P.A.map(x=>`<div>${nfm(x.n)} ${esc(x.nom)}</div>`).join("")}</div>`:""}
        ${P.X.length?`<div class="note">No se agregan: ${esc(P.X.join(" · "))}</div>`:""}
-       ${P.V.length?`<button class="btn pri" style="width:100%" data-act="bod-imp-ok" data-v="rep">Reemplazar los templados de ${cm(h)} cm con esta lista</button><div class="small muted" style="margin:4px 0 10px">Úsalo cuando contaste lo que hay: lo de esta lista queda como el inventario de ${cm(h)} de alto (lo que no esté queda en 0).</div>`:""}
+       ${P.V.length?`<button class="btn pri" style="width:100%" data-act="bod-imp-ok" data-v="rep">Reemplazar los templados de ${cm(h)} cm con esta lista</button><div class="small muted" style="margin:4px 0 10px">Úsalo cuando contaste lo que hay: lo de esta lista queda como el inventario de ${cm(h)} de alto (lo que no esté queda en 0). Cuenta todo lo que hay en el taller, también los vidrios de obras aprobadas sin instalar: la app se los vuelve a apartar.</div>`:""}
        <div class="row"><button class="btn ${P.V.length?"":"pri "}grow" data-act="bod-imp-ok">Sumar a lo que hay</button><button class="btn grow" data-act="cerrar">Corregir</button></div>`);break}
-    case"bod-imp-ok":{const P=S.bodP;if(!P)break;if(b.dataset.v==="rep"){const hs=new Set(P.V.map(x=>x.h));(S.cfg.division.vidrios||[]).forEach(v=>{if(hs.has(Math.round(+v.alto*10))){v.stock=0;v.stockF=0;v.stockM=0}})}P.V.forEach(x=>catSuma(x.a,x.h,x.n,x.t));const Q={};P.A.forEach(x=>Q["acc:"+x.nom]=(Q["acc:"+x.nom]||0)+x.n);bodegaSuma(Q,1);if(S.cfgEdit)S.cfgEdit.division=clone(S.cfg.division);guardarCfg(S.cfg);S.bodImp="";S.bodP=null;closeSheet();render();toast(b.dataset.v==="rep"?"Inventario reemplazado":"Agregado a la bodega");break}
+    case"bod-imp-ok":{const P=S.bodP;if(!P)break;if(b.dataset.v==="rep"){const hs=new Set(P.V.map(x=>x.h));(S.cfg.division.vidrios||[]).forEach(v=>{if(hs.has(Math.round(+v.alto*10))){v.stock=0;v.stockF=0;v.stockM=0}})}P.V.forEach(x=>catSuma(x.a,x.h,x.n,x.t));if(b.dataset.v==="rep")await reapartarDesdeConteo();const Q={};P.A.forEach(x=>Q["acc:"+x.nom]=(Q["acc:"+x.nom]||0)+x.n);bodegaSuma(Q,1);if(S.cfgEdit)S.cfgEdit.division=clone(S.cfg.division);guardarCfg(S.cfg);S.bodImp="";S.bodP=null;closeSheet();render();toast(b.dataset.v==="rep"?"Inventario reemplazado":"Agregado a la bodega");break}
     case"bod-add-temp":{const vn=$("#bt-v").value,tg=$("#bt-t").value,a=Math.round(num($("#bt-a").value)*10),h=Math.round(num($("#bt-h").value)*10),c=Math.max(1,Math.round(num($("#bt-c").value)||1));
       if(!(a>0&&h>0)){toast("Escribe ancho y alto");break}if(vn===vidrioDivTxt()){catSuma(a,h,c,tg);guardarCfg(S.cfg);render();toast("Agregado al inventario de divisiones");break}const k="vid:"+vn+":"+cm(a)+" x "+cm(h)+(tg?" "+tg:"");bodegaSuma({[k]:c},1);guardarCfg(S.cfg);render();toast("Agregado a la bodega");break}
     case"prod-pedido":S.cortesObra="__prod";S.cortesCatId=null;S.cortesCat=null;S.cTab="pedido";go("cortes");break;
