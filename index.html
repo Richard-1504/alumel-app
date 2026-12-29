@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.17.0";
+const APP_VER="2.18.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -930,41 +930,32 @@ function asigDiv(items,o){const D=(items||[]).filter(it=>it&&it.tipo==="division
   const U=divUsoIni(o);for(const it of items||[]){if(!it||it.tipo!=="division"||it.fuera||it.precioManual>0)continue;const r=vidriosDivision(it,U,true);DIVR.set(it,r);divConsumir(U,r,it)}return U}
 function vidriosDivision(it,U,fresco){if(!U&&!fresco){const c=DIVR.get(it);if(c)return c;
     if(S.itemTmp===it&&S.draft){U=divUsoIni(S.draft);(S.draft.items||[]).forEach((x,j)=>{if(S.itemIdx!=null&&j>=S.itemIdx||x.tipo!=="division"||x.fuera||x.precioManual>0)return;divConsumir(U,vidriosDivision(x,U,true),x)})}}
-  const dv=S.cfg.division||{},A=anchoEf(it),H=it.alto||0,tr=(+dv.traslape||1)*10,paso=(+dv.paso||5)*10,pasoP=Math.max(1,+(dv.surtido?.paso)||+dv.paso||5)*10;
+  /* Regla (Richard): con la puerta abierta la corrediza queda 6 cm antes del borde del fijo (manija), y si el móvil es más de 5 cm más ancho
+     el tope lo deja a 1 cm de la pared. Entrada = ancho − burbuja − el mayor entre (fijo + manija) y (móvil + pared).
+     Se busca la entrada más ancha, con traslape cerrado de al menos 0,5 cm y gastando el menos vidrio. Se prefiere la bodega si casi no se pierde entrada. */
+  const dv=S.cfg.division||{},A=anchoEf(it),H=it.alto||0,mm=(k,d)=>Math.round((+(dv[k]??d))*10),
+    MAN=mm("manija",6),PAR=mm("pared",1),BUR=mm("burbuja",1),TRM=mm("trMin",0.5),PERD=mm("perdidaMax",2),EMIN=mm("entradaMin",45),
+    pasoP=Math.max(1,+(dv.surtido?.paso)||+dv.paso||2)*10,ent=(f,m)=>A-BUR-Math.max(f+MAN,m+PAR),
+    cand=(f,m,disp)=>({f,m,d:m-f,T:f+m-A,E:ent(f,m),disp}),mejor=(a,b)=>b.E-a.E||(a.f+a.m)-(b.f+b.m)||Math.abs(a.d-50)-Math.abs(b.d-50);
   const cat=(dv.vidrios||[]).filter(v=>+v.ancho>0&&Math.abs(+v.alto*10-H)<1),hayCat=(dv.vidrios||[]).length>0;
-  let alt6=null;if(it.divModo!=="especial"&&cat.length){const st={},SF={},SM={},SA={};for(const v of cat){const w=Math.round(+v.ancho*10);SF[w]=(SF[w]||0)+(+v.stockF||0);SM[w]=(SM[w]||0)+(+v.stockM||0);SA[w]=(SA[w]||0)+(+v.stock||0);st[w]=1}
+  /* lo ideal comprando (de N en N cm) */
+  const G=[];for(let w=pasoP*Math.ceil(300/pasoP);w<=A;w+=pasoP)G.push(w);const ID=[];for(const f of G)for(const m of G){if(f+m-A<TRM||Math.abs(m-f)>150)continue;ID.push(cand(f,m,false))}ID.sort(mejor);
+  const ideal=ID[0]||cand(Math.ceil((A+TRM)/2/10)*10,Math.ceil((A+TRM)/2/10)*10,false);
+  if(it.divModo!=="especial"&&cat.length){const SF={},SM={},SA={};for(const v of cat){const w=Math.round(+v.ancho*10);SF[w]=(SF[w]||0)+(+v.stockF||0);SM[w]=(SM[w]||0)+(+v.stockM||0);SA[w]=(SA[w]||0)+(+v.stock||0)}
     if(U){for(const w in U.F)SF[w]=(SF[w]||0)-U.F[w];for(const w in U.M)SM[w]=(SM[w]||0)-U.M[w];for(const w in U.A)SA[w]=(SA[w]||0)-U.A[w];
       for(const w of Object.keys(SF))if(SF[w]<0){SA[w]=(SA[w]||0)+SF[w];SF[w]=0}for(const w of Object.keys(SM))if(SM[w]<0){SA[w]=(SA[w]||0)+SM[w];SM[w]=0}}
-    /* Regla: el móvil 5 cm más ancho que el fijo. Si no hay en bodega, se busca con menos diferencia hasta que sean iguales.
-       Si tampoco, se mira si hay con 6 cm de diferencia (eso lo tienes que aprobar). Si no hay nada, se sugiere la ideal para pedir. */
-    const ws=Object.keys(st).map(Number),ideal=(+(dv.difMax??5))*10,maxAp=ideal+10,
+    const ws=[...new Set(cat.map(v=>Math.round(+v.ancho*10)))],
       disp=(f,m)=>{const okF=(SF[f]||0)>0||(SA[f]||0)>0;if(!okF)return false;const usaA=!((SF[f]||0)>0);return (SM[m]||0)>0||((SA[m]||0)-(usaA&&f===m?1:0))>0};
-    /* Traslape entre el mínimo y el máximo de Ajustes. Dentro de eso: primero 5 cm de diferencia, luego menos; con igual diferencia, el que menos traslape deje */
-    const trMax=Math.max(tr,(+(dv.traslapeMax??5))*10);
-    const cands=[];for(const f of ws)for(const m of ws){const d=m-f;if(d<0||d>maxAp||f+m<A+tr)continue;cands.push({f,m,d,disp:disp(f,m),ok:f+m<=A+trMax})}
-    const orden=(a,b)=>(a.ok?0:1)-(b.ok?0:1)||(a.ok?((a.d===ideal?0:1)-(b.d===ideal?0:1)||b.d-a.d||(a.f+a.m)-(b.f+b.m)):((a.f+a.m)-(b.f+b.m)||(a.d===ideal?0:1)-(b.d===ideal?0:1)||b.d-a.d));
-    /* Otras opciones con lo que hay en bodega, aunque no cumplan la regla ideal (móvil más angosto, más diferencia o más traslape):
-       traslape entre el mínimo y 10 cm, y hasta 15 cm de diferencia entre fijo y móvil. Primero las que más se parecen a la regla. */
-    const opc=[];for(const f of ws)for(const m of ws){const T=f+m-A,d=m-f;if(T<tr||T>100||Math.abs(d)>150||!disp(f,m))continue;
-      const pen=(T>trMax?(T-trMax)*2:0)+(d<0?-d*1.5:0)+Math.abs(Math.max(d,0)-ideal)*.5+(T-tr)*.3;opc.push({f,m,d,T,pen})}
-    opc.sort((a,b)=>a.pen-b.pen);
-    const out=(c,extra)=>({fijo:c.f,movil:c.m,traslape:c.f+c.m-A,modo:"estandar",disponible:c.disp,stockF:(SF[c.f]||0)+(SA[c.f]||0),stockM:(SM[c.m]||0)+(SA[c.m]||0),dif:c.d,opc:opc.slice(0,6),...extra});
-    /* Vidrios escogidos a mano (los que de verdad se usaron o se van a usar) */
-    if(it.divVid&&+it.divVid.f>0&&+it.divVid.m>0){const f=+it.divVid.f,m=+it.divVid.m;return out({f,m,d:m-f,disp:disp(f,m)},{elegido:true})}
-    const enStock=cands.filter(c=>c.disp&&c.ok&&c.d<=ideal).sort(orden);if(enStock.length)return out(enStock[0]);
-    const c6=cands.filter(c=>c.disp&&c.ok&&c.d>ideal).sort((a,b)=>(a.f+a.m)-(b.f+b.m))[0];
-    if(c6&&it.div6&&+it.div6.f===c6.f&&+it.div6.m===c6.m)return out(c6,{aprobado6:true});alt6=c6||null;
-    /* Para pedir: solo medidas que vende el proveedor (de N en N cm, Ajustes / Bodega) */
-    const PG=[];for(let w=pasoP*Math.ceil(300/pasoP);w<=A+trMax;w+=pasoP)PG.push(w);const cP=[];for(const f of PG)for(const m of PG){const d=m-f;if(d<0||d>ideal||f+m<A+tr||f+m>A+trMax)continue;cP.push({f,m,d,disp:false,ok:true})}
-    const pedir=cP.sort(orden)[0]||cands.filter(c=>c.d<=ideal&&c.ok).sort(orden)[0];
-    if(pedir)return out(pedir,{alt6:c6||null})}
-  /* Sin catálogo (o nada en rango): medidas de cada "paso" con la misma regla */
-  const id5=(+(dv.difMax??5))*10,trM=Math.max(tr,(+(dv.traslapeMax??5))*10),G=[];for(let w=paso;w<=A+trM;w+=paso)G.push(w);
-  const opc=[];for(const f of G)for(const m of G){const d=m-f;if(d<0||d>id5||f+m<A+tr)continue;opc.push({f,m,d,ok:f+m<=A+trM})}
-  opc.sort((a,b)=>(a.ok?0:1)-(b.ok?0:1)||(a.ok?((a.d===id5?0:1)-(b.d===id5?0:1)||b.d-a.d||(a.f+a.m)-(b.f+b.m)):((a.f+a.m)-(b.f+b.m)||b.d-a.d)));
-  const g0=opc[0]||{f:Math.ceil((A+tr)/2/paso)*paso,m:Math.ceil((A+tr)/2/paso)*paso},fijo=g0.f,movil=g0.m,T=fijo+movil;
+    const out=(c,extra)=>({fijo:c.f,movil:c.m,traslape:c.f+c.m-A,entrada:ent(c.f,c.m),entradaIdeal:ideal.E,modo:"estandar",disponible:c.disp,stockF:(SF[c.f]||0)+(SA[c.f]||0),stockM:(SM[c.m]||0)+(SA[c.m]||0),dif:c.m-c.f,opc:opc.slice(0,6),ideal,...extra});
+    const opc=[];for(const f of ws)for(const m of ws){if(f+m-A<TRM||Math.abs(m-f)>150||f+m-A>200||!disp(f,m))continue;opc.push(cand(f,m,true))}opc.sort(mejor);
+    /* escogidos a mano */
+    if(it.divVid&&+it.divVid.f>0&&+it.divVid.m>0){const f=+it.divVid.f,m=+it.divVid.m;return out(cand(f,m,disp(f,m)),{elegido:true})}
+    const b=opc[0];if(b&&(b.E>=ideal.E-PERD||b.E>=EMIN))return out(b,{perdida:ideal.E-b.E});
+    return out(ideal,{})}
+  /* Sin inventario o «mandar a hacer»: medidas a la medida (de 1 en 1 cm): fijo lo más angosto, móvil hasta 5 cm más ancho */
+  let fijo,movil;if(it.divModo==="especial"||!hayCat){fijo=Math.ceil((A+TRM-50)/2/10)*10;movil=Math.max(fijo,Math.ceil((A+TRM-fijo)/10)*10)}else{fijo=ideal.f;movil=ideal.m}
   const esp=it.divModo==="especial"||cat.length>0||hayCat;
-  return {fijo,movil,traslape:T-A,modo:esp?"especial":"estandar",sinCatalogo:!hayCat,auto:it.divModo!=="especial"&&esp,dif:movil-fijo,alt6}}
+  return {fijo,movil,traslape:fijo+movil-A,entrada:ent(fijo,movil),modo:esp?"especial":"estandar",sinCatalogo:!hayCat,auto:it.divModo!=="especial"&&esp,dif:movil-fijo}}
 const precioDivM2=r=>r.modo==="especial"?(+S.cfg.division.especialM2||0):(+S.cfg.division.templadoM2||0);
 /* ===== Cocina · gabinete superior (todo en nave de ducha, cortes a 45°) =====
    Puertas de máximo 32 cm, en pares y la sola al final. Descuentos: 2 cm en cada extremo, 3,8 entre pares, 2,5 entre un par y la sola. */
@@ -1921,7 +1912,7 @@ function tablaItems(items,calc,editable,cong,ctx,opts,cat){asigDiv(items,opts&&o
       ${st?`<input type="checkbox" class="sel-chk" data-act="sel-item" data-ctx="${esc(ctx)}" data-i="${i}" ${it.fuera?"":"checked"} aria-label="Incluir ítem ${i+1} en la cotización">`:""}
       ${miniatura(it)?`<div class="it-thumb" role="img" aria-label="${esc(medidaLbl(it,true))}">${miniatura(it)}</div>`:""}
       <div class="irow-m"><div class="irow-t">${it.n?`<span class="vchip-n" style="margin-right:4px">${it.n}</span>`:""}${esc(describeItem(it))}</div>
-        <div class="small muted">${esc([detalleItem(it),TIPOS[it.tipo]?.serie?"rodamiento "+(it.rod==="abb"?"ABB":"nylon"):"",it.ubicacion||""].filter(Boolean).join(" · "))}${it.tipo==="division"&&!it.fuera?(r=>r.modo==="estandar"&&!r.sinCatalogo?` <span style="color:${r.elegido&&obra(ctx)?.estado==="instalada"?"var(--muted)":r.disponible?"var(--ok)":"var(--warn)"};font-weight:600">· ${r.elegido?"escogidos"+(obra(ctx)?.estado==="instalada"?"":r.disponible?" ✓ en bodega":" · a pedir"):r.disponible?"✓ en bodega":"a pedir"+(r.opc&&r.opc.length?` · hay ${r.opc.length===6?"varias":r.opc.length} opci${r.opc.length===1?"ón":"ones"} en bodega`:"")}</span>`:"")(vidriosDivision(it)):""}</div>${notaHtml(it)}
+        <div class="small muted">${esc([detalleItem(it),TIPOS[it.tipo]?.serie?"rodamiento "+(it.rod==="abb"?"ABB":"nylon"):"",it.ubicacion||""].filter(Boolean).join(" · "))}${it.tipo==="division"&&!it.fuera?(r=>r.modo==="estandar"&&!r.sinCatalogo?` <span style="color:${r.elegido&&obra(ctx)?.estado==="instalada"?"var(--muted)":r.disponible?"var(--ok)":"var(--warn)"};font-weight:600">· ${r.elegido?"escogidos"+(obra(ctx)?.estado==="instalada"?"":r.disponible?" ✓ en bodega":" · a pedir"):r.disponible?"✓ en bodega":"a pedir"+(r.opc&&r.opc.length?` · hay opciones en bodega`:"")}</span>${r.entrada!=null?` <span class="muted">· entrada ${cm(r.entrada)}</span>`:""}`:"")(vidriosDivision(it)):""}</div>${notaHtml(it)}
         <div class="irow-b"><span class="small num">${miniatura(it)||!medidaLbl(it)?"":medidaLbl(it)+" · "}<b>× ${it.cant}</b>${letT(it,i)}${it.tipo==="otro"?` <span class="muted">· ${money(+it.precioManual||0)} c/u</span>`:it.precioManual>0?` <span class="muted">· manual</span>`:""}</span><span class="irow-v">${val(it,i)}${solo(it,i)}</span></div></div>
       <div class="irow-r">${acc?`<button class="it-mas" data-act="item-menu" data-id="${esc(ctx||"__draft")}" data-i="${i}" aria-label="Opciones del ítem ${i+1}" title="Opciones"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`:""}</div>
     </div></div>`}).join("")}</div>`;
@@ -2357,19 +2348,20 @@ function divacInfo(it){const m=divacMed(it),LL=m.lados.filter(l=>l.Aa>0),row=(a,
 function divVidCampo(it,r){const H=it.alto||0,L=(S.cfg.division.vidrios||[]).filter(v=>Math.abs(+v.alto*10-H)<1).sort((a,b)=>+a.ancho-+b.ancho);
   if(!it.divVid)return `<div class="row" style="gap:8px;margin:6px 0;flex-wrap:wrap"><span class="small">${r.elegido?"":"Recomendado por la app."}</span><button class="btn sm" data-act="div-vid" data-v="1">Escoger otros vidrios</button></div>`;
   const sel=(k,t)=>{const w=+it.divVid[k],tiene=L.some(v=>Math.round(+v.ancho*10)===w);return `<div class="field"><label>${t}</label><select data-divvid="${k}">${L.map(v=>{const x=Math.round(+v.ancho*10),n=k==="f"?(+v.stockF||0):(+v.stockM||0),sd=+v.stock||0;return `<option value="${x}"${x===w?" selected":""}>${cm(x)} cm · ${n+sd?n+sd+" en bodega":"no hay"}</option>`}).join("")}${tiene?"":`<option value="${w}" selected>${cm(w)} cm · no está en bodega</option>`}<option value="otra">Otra medida…</option></select></div>`};
-  const tr=r.traslape,av=[];if(r.movil<r.fijo)av.push("el móvil quedó más angosto que el fijo");if(tr<10)av.push(`traslape de ${cm(tr)} cm (menos de 1)`);if(tr>(+(S.cfg.division.traslapeMax??5))*10)av.push(`traslape de ${cm(tr)} cm`);
+  const tr=r.traslape,av=[];if(tr<Math.round((+(S.cfg.division.trMin??0.5))*10))av.push(`traslape de ${cm(tr)} cm: no alcanza a cerrar`);if(r.movil-r.fijo>50)av.push(`el móvil es ${cm(r.movil-r.fijo)} cm más ancho: se pierde entrada`);
   return `<div class="panel" style="margin:8px 0;padding:10px"><div class="small" style="font-weight:700;margin-bottom:4px">Vidrios escogidos a mano</div><div class="fgrid">${sel("f","Fijo")}${sel("m","Móvil")}</div>
-    ${av.length?`<div class="small" style="color:var(--warn)">Ojo: ${av.join(" · ")}.</div>`:`<div class="small muted">Traslape ${cm(tr)} cm.</div>`}
+    ${av.length?`<div class="small" style="color:var(--warn)">Ojo: ${av.join(" · ")}.</div>`:`<div class="small muted">Traslape ${cm(tr)} cm · entrada ${cm(r.entrada)} cm.</div>`}
     <button class="btn sm" data-act="div-vid" data-v="0" style="margin-top:6px">Volver a la recomendación</button></div>`}
 function divInfo(it){const r=vidriosDivision(it),st=n=>n==null?"":` <span style="color:${n>0?"var(--ok)":"var(--bad)"}">(${n>0?n+" en stock":"sin stock"})</span>`;
-  let h=`<div class="small">${vidrioDivTxt()} ${r.modo==="especial"?"a la medida":"estándar"}: fijo ${cm(r.fijo)} × ${cm(it.alto)}${st(r.stockF)} · móvil ${cm(r.movil)} × ${cm(it.alto)}${st(r.stockM)} · traslape ${cm(r.traslape)} cm · ${money(precioDivM2(r))}/m²</div>`;
+  let h=`<div class="small">${vidrioDivTxt()} ${r.modo==="especial"?"a la medida":"estándar"}: fijo ${cm(r.fijo)} × ${cm(it.alto)}${st(r.stockF)} · móvil ${cm(r.movil)} × ${cm(it.alto)}${st(r.stockM)} · traslape ${cm(r.traslape)} cm · ${money(precioDivM2(r))}/m²</div>
+  ${r.entrada!=null?`<div class="small"><b>Entrada con la puerta abierta: ${cm(r.entrada)} cm</b>${r.ideal&&r.entradaIdeal>r.entrada?` <span class="muted">(comprando ${cm(r.ideal.f)} + ${cm(r.ideal.m)} quedaría de ${cm(r.entradaIdeal)} cm)</span>`:""}</div>`:""}`;
   if(it===S.itemTmp&&it.divModo!=="especial"&&(S.cfg.division.vidrios||[]).length){
-    const O=(r.opc||[]).filter(o=>!(o.f===r.fijo&&o.m===r.movil&&r.disponible));
-    if(O.length&&(!r.disponible||r.elegido))h+=`<div class="panel" style="margin:8px 0;padding:10px"><div class="small" style="font-weight:700;margin-bottom:6px">${r.disponible?"Otras opciones":"Con lo que hay en bodega se puede"}</div>
-      ${O.map(o=>`<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><span class="small"><b>fijo ${cm(o.f)} + móvil ${cm(o.m)}</b><br><span class="muted">traslape ${cm(o.T)} cm · ${o.d>=0?"móvil "+cm(o.d)+" cm más ancho":"móvil "+cm(-o.d)+" cm más angosto"}</span></span><button class="btn sm pri" data-act="div-usar" data-f="${o.f}" data-m="${o.m}">Usar</button></div>`).join("")}</div>`;
+    const O=(r.opc||[]).filter(o=>!(o.f===r.fijo&&o.m===r.movil));if(r.ideal&&!(r.ideal.f===r.fijo&&r.ideal.m===r.movil))O.push(r.ideal);
+    if(O.length)h+=`<div class="panel" style="margin:8px 0;padding:10px"><div class="small" style="font-weight:700;margin-bottom:6px">Otras opciones</div>
+      ${O.map(o=>`<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><span class="small"><b>fijo ${cm(o.f)} + móvil ${cm(o.m)}</b> · ${o.disp?'<span style="color:var(--ok)">bodega</span>':'<span style="color:var(--warn)">comprar</span>'}<br><span class="muted">entrada <b>${cm(o.E)} cm</b> · traslape ${cm(o.T)} cm · ${o.d>=0?"móvil "+cm(o.d)+" más ancho":"móvil "+cm(-o.d)+" más angosto"}</span></span><button class="btn sm pri" data-act="div-usar" data-f="${o.f}" data-m="${o.m}">Usar</button></div>`).join("")}</div>`;
     h+=divVidCampo(it,r)}
   if(r.aprobado6)h+=`<div class="note">Aprobaste usar estos de bodega: el móvil queda ${cm(r.dif)} cm más ancho que el fijo. <button class="btn sm" data-act="div6" data-v="0">Quitar aprobación</button></div>`;
-  if(r.modo==="estandar"&&r.disponible===false)h+=`<div class="note">No hay en bodega con la regla (móvil hasta ${S.cfg.division.difMax??5} cm más ancho que el fijo). Estas son las medidas ideales para pedir.${r.alt6?`<br><b>En bodega hay fijo ${cm(r.alt6.f)} y móvil ${cm(r.alt6.m)}</b> (${cm(r.alt6.d)} cm de diferencia). <button class="btn sm pri" data-act="div6" data-v="1" data-f="${r.alt6.f}" data-m="${r.alt6.m}">Aprobar y usarlos</button>`:""}</div>`;
+  if(r.modo==="estandar"&&r.disponible===false&&!r.elegido)h+=`<div class="note">En bodega no hay con qué dejar una entrada parecida. Estas son las medidas ideales para pedir.${r.alt6?`<br><b>En bodega hay fijo ${cm(r.alt6.f)} y móvil ${cm(r.alt6.m)}</b> (${cm(r.alt6.d)} cm de diferencia). <button class="btn sm pri" data-act="div6" data-v="1" data-f="${r.alt6.f}" data-m="${r.alt6.m}">Aprobar y usarlos</button>`:""}</div>`;
   if(r.auto&&r.alt6)h+=`<div class="note"><b>En bodega hay fijo ${cm(r.alt6.f)} y móvil ${cm(r.alt6.m)}</b> (${cm(r.alt6.d)} cm de diferencia). <button class="btn sm pri" data-act="div6" data-v="1" data-f="${r.alt6.f}" data-m="${r.alt6.m}">Aprobar y usarlos</button></div>`;
   if(r.auto)h+=`<div class="note">Ninguna medida estándar de ${cm(it.alto)} cm de alto sirve para este ancho, así que se cotiza para mandar a hacer.</div>`;
   /* De dónde sale: lo que dice la bodega para esas medidas (fijo / móvil / sin definir) */
@@ -3138,7 +3130,10 @@ function vAjustes(){
    <div class="field full"><label for="esc-txt">Medidas de escuadras A15 para puertas especiales (cm)</label><input id="esc-txt" class="cin" data-cfg="escuadrasTxt" value="${esc(c.escuadrasTxt||"")}" placeholder="Ej: 2, 3, 5"><span class="hint">Separadas por coma. Salen como botones rápidos al elegir A15 en una puerta especial.</span></div>${fld("cc-dp","Lámina PVC: menos por medida (cm)","cocina.descPvc",c.cocina.descPvc,"",true)}</div>
    <h3>Descuentos de despiece (mm)</h3><span class="small muted">Valores iniciales de referencia. Ajústalos a la línea de perfil que trabajas.</span>
    ${Object.keys(c.desc).filter(k=>TIPOS[k]&&!TIPOS[k].oculto&&!TIPOS[k].div).map(k=>`<h3 class="small">${TIPOS[k].corto}</h3><div class="fgrid">${dl(TIPOS[k].corto,k)}</div>`).join("")}
-   <h3>Divisiones de baño</h3><div class="fgrid">${fld("dv-paso","Vidrios de cada (cm)","division.paso",c.division.paso)}${fld("dv-dif","Móvil más ancho que el fijo (cm)","division.difMax",c.division.difMax??5,"La medida ideal. Si no hay en bodega, se busca con menos diferencia hasta que sean iguales; con 1 cm más hay que aprobarlo.",true)}${fld("dv-trx","Traslape máximo (cm)","division.traslapeMax",c.division.traslapeMax??5,"Lo que más se pueden cruzar el fijo y el móvil.",true)}${fld("dv-tr","Traslape mínimo (cm)","division.traslape",c.division.traslape,"",true)}</div>`)}
+   <h3>Divisiones de baño</h3><div class="fgrid">${fld("dv-paso","Vidrios de cada (cm)","division.paso",c.division.paso)}${fld("dv-trm","Traslape mínimo (cm)","division.trMin",c.division.trMin??0.5,"Cerrada, sin contar la burbuja.",true)}${fld("dv-man","Distancia de la manija (cm)","division.manija",c.division.manija??6,"Lo que le falta a la corrediza abierta para llegar al borde del fijo.",true)}
+     ${fld("dv-par","Separación de la pared (cm)","division.pared",c.division.pared??1,"Si el móvil es más de 5 cm más ancho, el tope lo deja a esta distancia.",true)}${fld("dv-bur","Burbuja (cm)","division.burbuja",c.division.burbuja??1,"",true)}
+     ${fld("dv-per","Entrada que se puede perder para usar bodega (cm)","division.perdidaMax",c.division.perdidaMax??2,"Si con bodega la entrada queda hasta esto más angosta que comprando, se recomienda la bodega.",true)}${fld("dv-emin","Entrada cómoda (cm)","division.entradaMin",c.division.entradaMin??45,"Si con bodega la entrada queda de esto o más, también se recomienda la bodega.",true)}
+     <div class="small muted full">Entrada con la puerta abierta = ancho − burbuja − lo mayor entre (fijo + manija) y (móvil + pared). Siempre puedes escoger otros vidrios en cada división.</div></div>`)}
 
   ${sec("aj-instalacion","Mano de obra y ganancia","Mano de obra por sistema, margen, recargos y redondeo",`
    <div class="tbl-wrap"><table><thead><tr><th>Sistema</th><th class="n">Mano de obra $/unidad</th></tr></thead><tbody>
