@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.16.0";
+const APP_VER="2.17.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -943,7 +943,12 @@ function vidriosDivision(it,U,fresco){if(!U&&!fresco){const c=DIVR.get(it);if(c)
     const trMax=Math.max(tr,(+(dv.traslapeMax??5))*10);
     const cands=[];for(const f of ws)for(const m of ws){const d=m-f;if(d<0||d>maxAp||f+m<A+tr)continue;cands.push({f,m,d,disp:disp(f,m),ok:f+m<=A+trMax})}
     const orden=(a,b)=>(a.ok?0:1)-(b.ok?0:1)||(a.ok?((a.d===ideal?0:1)-(b.d===ideal?0:1)||b.d-a.d||(a.f+a.m)-(b.f+b.m)):((a.f+a.m)-(b.f+b.m)||(a.d===ideal?0:1)-(b.d===ideal?0:1)||b.d-a.d));
-    const out=(c,extra)=>({fijo:c.f,movil:c.m,traslape:c.f+c.m-A,modo:"estandar",disponible:c.disp,stockF:(SF[c.f]||0)+(SA[c.f]||0),stockM:(SM[c.m]||0)+(SA[c.m]||0),dif:c.d,...extra});
+    /* Otras opciones con lo que hay en bodega, aunque no cumplan la regla ideal (móvil más angosto, más diferencia o más traslape):
+       traslape entre el mínimo y 10 cm, y hasta 15 cm de diferencia entre fijo y móvil. Primero las que más se parecen a la regla. */
+    const opc=[];for(const f of ws)for(const m of ws){const T=f+m-A,d=m-f;if(T<tr||T>100||Math.abs(d)>150||!disp(f,m))continue;
+      const pen=(T>trMax?(T-trMax)*2:0)+(d<0?-d*1.5:0)+Math.abs(Math.max(d,0)-ideal)*.5+(T-tr)*.3;opc.push({f,m,d,T,pen})}
+    opc.sort((a,b)=>a.pen-b.pen);
+    const out=(c,extra)=>({fijo:c.f,movil:c.m,traslape:c.f+c.m-A,modo:"estandar",disponible:c.disp,stockF:(SF[c.f]||0)+(SA[c.f]||0),stockM:(SM[c.m]||0)+(SA[c.m]||0),dif:c.d,opc:opc.slice(0,6),...extra});
     /* Vidrios escogidos a mano (los que de verdad se usaron o se van a usar) */
     if(it.divVid&&+it.divVid.f>0&&+it.divVid.m>0){const f=+it.divVid.f,m=+it.divVid.m;return out({f,m,d:m-f,disp:disp(f,m)},{elegido:true})}
     const enStock=cands.filter(c=>c.disp&&c.ok&&c.d<=ideal).sort(orden);if(enStock.length)return out(enStock[0]);
@@ -1916,7 +1921,7 @@ function tablaItems(items,calc,editable,cong,ctx,opts,cat){asigDiv(items,opts&&o
       ${st?`<input type="checkbox" class="sel-chk" data-act="sel-item" data-ctx="${esc(ctx)}" data-i="${i}" ${it.fuera?"":"checked"} aria-label="Incluir ítem ${i+1} en la cotización">`:""}
       ${miniatura(it)?`<div class="it-thumb" role="img" aria-label="${esc(medidaLbl(it,true))}">${miniatura(it)}</div>`:""}
       <div class="irow-m"><div class="irow-t">${it.n?`<span class="vchip-n" style="margin-right:4px">${it.n}</span>`:""}${esc(describeItem(it))}</div>
-        <div class="small muted">${esc([detalleItem(it),TIPOS[it.tipo]?.serie?"rodamiento "+(it.rod==="abb"?"ABB":"nylon"):"",it.ubicacion||""].filter(Boolean).join(" · "))}${it.tipo==="division"&&!it.fuera?(r=>r.modo==="estandar"&&!r.sinCatalogo?` <span style="color:${r.elegido&&obra(ctx)?.estado==="instalada"?"var(--muted)":r.disponible?"var(--ok)":"var(--warn)"};font-weight:600">· ${r.elegido?"escogidos"+(obra(ctx)?.estado==="instalada"?"":r.disponible?" ✓ en bodega":" · a pedir"):r.disponible?"✓ en bodega":"a pedir"}</span>`:"")(vidriosDivision(it)):""}</div>${notaHtml(it)}
+        <div class="small muted">${esc([detalleItem(it),TIPOS[it.tipo]?.serie?"rodamiento "+(it.rod==="abb"?"ABB":"nylon"):"",it.ubicacion||""].filter(Boolean).join(" · "))}${it.tipo==="division"&&!it.fuera?(r=>r.modo==="estandar"&&!r.sinCatalogo?` <span style="color:${r.elegido&&obra(ctx)?.estado==="instalada"?"var(--muted)":r.disponible?"var(--ok)":"var(--warn)"};font-weight:600">· ${r.elegido?"escogidos"+(obra(ctx)?.estado==="instalada"?"":r.disponible?" ✓ en bodega":" · a pedir"):r.disponible?"✓ en bodega":"a pedir"+(r.opc&&r.opc.length?` · hay ${r.opc.length===6?"varias":r.opc.length} opci${r.opc.length===1?"ón":"ones"} en bodega`:"")}</span>`:"")(vidriosDivision(it)):""}</div>${notaHtml(it)}
         <div class="irow-b"><span class="small num">${miniatura(it)||!medidaLbl(it)?"":medidaLbl(it)+" · "}<b>× ${it.cant}</b>${letT(it,i)}${it.tipo==="otro"?` <span class="muted">· ${money(+it.precioManual||0)} c/u</span>`:it.precioManual>0?` <span class="muted">· manual</span>`:""}</span><span class="irow-v">${val(it,i)}${solo(it,i)}</span></div></div>
       <div class="irow-r">${acc?`<button class="it-mas" data-act="item-menu" data-id="${esc(ctx||"__draft")}" data-i="${i}" aria-label="Opciones del ítem ${i+1}" title="Opciones"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`:""}</div>
     </div></div>`}).join("")}</div>`;
@@ -2358,7 +2363,11 @@ function divVidCampo(it,r){const H=it.alto||0,L=(S.cfg.division.vidrios||[]).fil
     <button class="btn sm" data-act="div-vid" data-v="0" style="margin-top:6px">Volver a la recomendación</button></div>`}
 function divInfo(it){const r=vidriosDivision(it),st=n=>n==null?"":` <span style="color:${n>0?"var(--ok)":"var(--bad)"}">(${n>0?n+" en stock":"sin stock"})</span>`;
   let h=`<div class="small">${vidrioDivTxt()} ${r.modo==="especial"?"a la medida":"estándar"}: fijo ${cm(r.fijo)} × ${cm(it.alto)}${st(r.stockF)} · móvil ${cm(r.movil)} × ${cm(it.alto)}${st(r.stockM)} · traslape ${cm(r.traslape)} cm · ${money(precioDivM2(r))}/m²</div>`;
-  if(it===S.itemTmp&&it.divModo!=="especial"&&(S.cfg.division.vidrios||[]).length)h+=divVidCampo(it,r);
+  if(it===S.itemTmp&&it.divModo!=="especial"&&(S.cfg.division.vidrios||[]).length){
+    const O=(r.opc||[]).filter(o=>!(o.f===r.fijo&&o.m===r.movil&&r.disponible));
+    if(O.length&&(!r.disponible||r.elegido))h+=`<div class="panel" style="margin:8px 0;padding:10px"><div class="small" style="font-weight:700;margin-bottom:6px">${r.disponible?"Otras opciones":"Con lo que hay en bodega se puede"}</div>
+      ${O.map(o=>`<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><span class="small"><b>fijo ${cm(o.f)} + móvil ${cm(o.m)}</b><br><span class="muted">traslape ${cm(o.T)} cm · ${o.d>=0?"móvil "+cm(o.d)+" cm más ancho":"móvil "+cm(-o.d)+" cm más angosto"}</span></span><button class="btn sm pri" data-act="div-usar" data-f="${o.f}" data-m="${o.m}">Usar</button></div>`).join("")}</div>`;
+    h+=divVidCampo(it,r)}
   if(r.aprobado6)h+=`<div class="note">Aprobaste usar estos de bodega: el móvil queda ${cm(r.dif)} cm más ancho que el fijo. <button class="btn sm" data-act="div6" data-v="0">Quitar aprobación</button></div>`;
   if(r.modo==="estandar"&&r.disponible===false)h+=`<div class="note">No hay en bodega con la regla (móvil hasta ${S.cfg.division.difMax??5} cm más ancho que el fijo). Estas son las medidas ideales para pedir.${r.alt6?`<br><b>En bodega hay fijo ${cm(r.alt6.f)} y móvil ${cm(r.alt6.m)}</b> (${cm(r.alt6.d)} cm de diferencia). <button class="btn sm pri" data-act="div6" data-v="1" data-f="${r.alt6.f}" data-m="${r.alt6.m}">Aprobar y usarlos</button>`:""}</div>`;
   if(r.auto&&r.alt6)h+=`<div class="note"><b>En bodega hay fijo ${cm(r.alt6.f)} y móvil ${cm(r.alt6.m)}</b> (${cm(r.alt6.d)} cm de diferencia). <button class="btn sm pri" data-act="div6" data-v="1" data-f="${r.alt6.f}" data-m="${r.alt6.m}">Aprobar y usarlos</button></div>`;
@@ -3554,6 +3563,7 @@ document.addEventListener("click",async ev=>{
     case"pd-env-reset":{const P=S.pdEnv;if(!P)break;const E=envMap(P.sel);Object.keys(E).forEach(k=>delete E[k]);prodSave();refreshSheet();break}
     case"c-tab":S.cTab=b.dataset.v;render();break;
     case"mat-fil":S.matFil=b.dataset.v;render();break;
+    case"div-usar":{const it=S.itemTmp;if(!it)break;it.divVid={f:+b.dataset.f,m:+b.dataset.m};refreshSheet();break}
     case"div-vid":{const it=S.itemTmp;if(!it)break;if(b.dataset.v==="1"){const r=vidriosDivision(it);it.divVid={f:r.fijo,m:r.movil}}else delete it.divVid;refreshSheet();break}
     case"div6":{const it=S.itemTmp;if(!it)break;if(b.dataset.v==="1")it.div6={f:+b.dataset.f,m:+b.dataset.m};else delete it.div6;refreshSheet();break}
     case"pd-recibido":{const sl=b.dataset.v,L=pedidoLineas(sl).filter(x=>x.pedir>0);if(!L.length){toast("No hay nada en Pedir");break}S.recSel=sl;
