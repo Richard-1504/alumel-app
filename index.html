@@ -465,7 +465,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.21.0";
+const APP_VER="2.21.1";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -584,6 +584,8 @@ const $ = s=>document.querySelector(s);
 const esc = s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = n=>"$ "+Math.round(+n||0).toLocaleString("es-CO");
 const cm = mm=>{const v=Math.round(mm)/10;return v.toLocaleString("es-CO",{minimumFractionDigits:v%1?1:0,maximumFractionDigits:1})};
+const numPesos = v=>+String(v||"").replace(/[^\d]/g,"")||0;  // "$ 1.200.000" → 1200000
+const pesosTxt = v=>{const n=numPesos(v);return n?"$ "+n.toLocaleString("es-CO"):""};
 const num = v=>{const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:0};
 const hoy = ()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fechaLarga = s=>{if(!s)return"";const [y,m,d]=s.split("-").map(Number);const M=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];return d+" de "+M[m-1]+" de "+y};
@@ -2902,16 +2904,20 @@ function vFinanzas(){const D=finDatos(),P=S.finP,fz=S.cfg.finanzas||{},T={};D.Gs
   <div class="sec-t">Movimientos</div>
   ${mov.length?`<div class="panel">${mov.map(m=>`<div class="row sp" style="padding:8px 0;border-bottom:1px solid var(--line);gap:8px;${m.in?"":"cursor:pointer"}"${m.in?"":` data-act="gasto-editar" data-id="${m.id}" role="button"`}><div class="grow"><div class="small"><b>${esc(m.in?m.que:m.tipo+(m.quien?" · "+m.quien:""))}</b></div><div class="small muted">${esc(m.fecha)}${!m.in&&m.nota?" · "+esc(m.nota):""}</div></div><b style="color:${m.in?"var(--ok)":"var(--bad)"};white-space:nowrap">${m.in?"+":"−"}${money(m.in?m.valor:+m.valor||0)}</b></div>`).join("")}</div>`:`<div class="empty">No hay movimientos en este periodo.</div>`}
   <div class="small muted" style="margin-top:8px">Entró = abonos que registras en cada obra (también los de sus cuentas de cobro), de las dos áreas. Salió = gastos que registres aquí. Una factura de material para bodega o para varias obras se registra completa como «Material».${fz.sueldo>0?` <a href="#" data-act="fin-trab">Cambiar pago semanal</a>`:""}</div>`}
+/* Nombres ya usados en ese tipo de gasto (los más recientes primero); en Trabajador también el del pago semanal */
+function gastoNombres(tipo){const L=[],ya=new Set(),add=n=>{n=String(n||"").trim();const k=n.toLowerCase();if(n&&!ya.has(k)){ya.add(k);L.push(n)}};
+  if(tipo==="Trabajador")add(S.cfg.finanzas?.trabajador);[...(S.gastos||[])].filter(g=>g.tipo===tipo).sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||"")).forEach(g=>add(g.quien));return L.slice(0,8)}
 function gastoSheet(id,pre){const ex=id?(S.gastos||[]).find(g=>g.id===id):null,g=ex||{fecha:hoy(),tipo:"Material",valor:"",quien:"",nota:"",...pre};S.gastoTmp={...g};
   openSheet(()=>{const t=S.gastoTmp;return `<div class="sheet-h"><h2>${ex?"Editar":"Nuevo"} gasto</h2><button class="btn sm" data-act="cerrar">Cerrar</button></div>
    <div class="field"><label>Tipo</label><div class="seg" style="flex-wrap:wrap">${GTIPOS.map(x=>`<button data-act="gasto-tipo" data-v="${x}" aria-pressed="${t.tipo===x}">${x}</button>`).join("")}</div></div>
-   <div class="fgrid"><div class="field"><label for="gs-val">Valor</label><input id="gs-val" inputmode="numeric" value="${t.valor?Number(t.valor).toLocaleString("es-CO"):""}" placeholder="$"></div>
+   <div class="fgrid"><div class="field"><label for="gs-val">Valor</label><input id="gs-val" inputmode="numeric" data-moneda value="${pesosTxt(t.valor)}" placeholder="$ 0"></div>
     <div class="field"><label for="gs-fec">Fecha</label><input id="gs-fec" type="date" value="${esc(t.fecha)}"></div>
-    <div class="field full"><label for="gs-quien">${t.tipo==="Trabajador"?"Trabajador":"Proveedor o a quién"}</label><input id="gs-quien" value="${esc(t.quien||"")}" placeholder="Opcional"></div>
+    <div class="field full"><label for="gs-quien">${t.tipo==="Trabajador"?"Trabajador":"Proveedor o a quién"}</label><input id="gs-quien" value="${esc(t.quien||"")}" placeholder="Opcional" autocomplete="off">
+     ${(L=>L.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${L.map(n=>`<button class="chip" data-act="gasto-quien" data-v="${esc(n)}" aria-pressed="${(t.quien||"")===n}">${esc(n)}</button>`).join("")}</div>`:"")(gastoNombres(t.tipo))}</div>
     <div class="field full"><label for="gs-nota">Nota</label><input id="gs-nota" value="${esc(t.nota||"")}" placeholder="Ej: factura 1234, aluminio para bodega"></div></div>
    <div class="row" style="margin-top:12px">${ex?`<button class="btn danger" data-act="gasto-borrar" data-id="${ex.id}">Borrar</button>`:""}<button class="btn pri grow" data-act="gasto-ok">Guardar</button></div>`})}
 function finTrabSheet(){const fz=S.cfg.finanzas||{};openSheet(()=>`<div class="sheet-h"><h2>Pago semanal</h2><button class="btn sm" data-act="cerrar">Cerrar</button></div>
-  <div class="fgrid"><div class="field"><label for="ft-n">Trabajador</label><input id="ft-n" value="${esc(fz.trabajador||"")}" placeholder="Nombre"></div><div class="field"><label for="ft-s">Sueldo semanal</label><input id="ft-s" inputmode="numeric" value="${fz.sueldo?Number(fz.sueldo).toLocaleString("es-CO"):""}" placeholder="$"></div></div>
+  <div class="fgrid"><div class="field"><label for="ft-n">Trabajador</label><input id="ft-n" value="${esc(fz.trabajador||"")}" placeholder="Nombre"></div><div class="field"><label for="ft-s">Sueldo semanal</label><input id="ft-s" inputmode="numeric" data-moneda value="${pesosTxt(fz.sueldo)}" placeholder="$ 0"></div></div>
   <div class="small muted" style="margin:6px 0">Con esto aparece el botón «Pagar semana»: un toque y queda el gasto registrado con la fecha de hoy.</div>
   <button class="btn pri block" data-act="fin-trab-ok">Guardar</button>`)}
 function siguienteRecibo(){return Math.max(+S.cfg.reciboInicio||1,...S.obras.flatMap(o=>(o.abonos||[]).map(a=>(+a.rc||0)+1)))}
@@ -3725,13 +3731,14 @@ document.addEventListener("click",async ev=>{
     case"fin-off":S.finP.off=Math.min(0,(S.finP.off||0)+(+b.dataset.v));render();break;
     case"gasto-nuevo":gastoSheet(null);break;
     case"gasto-editar":gastoSheet(b.dataset.id);break;
-    case"gasto-tipo":{const t=S.gastoTmp;t.valor=num($("#gs-val").value)||t.valor;t.fecha=$("#gs-fec").value||t.fecha;t.quien=$("#gs-quien").value;t.nota=$("#gs-nota").value;t.tipo=b.dataset.v;refreshSheet();break}
-    case"gasto-ok":{const t=S.gastoTmp,v=num($("#gs-val").value);if(!(v>0)){toast("Escribe el valor");break}
+    case"gasto-quien":{const t=S.gastoTmp;t.valor=numPesos($("#gs-val").value)||t.valor;t.fecha=$("#gs-fec").value||t.fecha;t.nota=$("#gs-nota").value;t.quien=b.dataset.v;refreshSheet();break}
+    case"gasto-tipo":{const t=S.gastoTmp;t.valor=numPesos($("#gs-val").value)||t.valor;t.fecha=$("#gs-fec").value||t.fecha;t.quien=$("#gs-quien").value;t.nota=$("#gs-nota").value;t.tipo=b.dataset.v;refreshSheet();break}
+    case"gasto-ok":{const t=S.gastoTmp,v=numPesos($("#gs-val").value);if(!(v>0)){toast("Escribe el valor");break}
       const id2=t.id||("g"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));try{await guardar("gastos",id2,{...t,valor:v,fecha:$("#gs-fec").value||hoy(),quien:$("#gs-quien").value.trim(),nota:$("#gs-nota").value.trim()});closeSheet();render();toast("Gasto guardado")}catch(e){}break}
     case"gasto-borrar":{const gid=b.dataset.id;confirmar("Se borra este gasto.","Borrar",async()=>{await borrar("gastos",gid);closeSheet();render()});break}
     case"gasto-semana":{const fz=S.cfg.finanzas||{};confirmar(`Registrar el pago de la semana${fz.trabajador?" a "+fz.trabajador:""} por ${money(fz.sueldo)} con fecha de hoy.`,"Registrar",async()=>{const id2="g"+Date.now().toString(36);await guardar("gastos",id2,{fecha:hoy(),tipo:"Trabajador",valor:+fz.sueldo,quien:fz.trabajador||"",nota:"Pago semanal"});closeSheet();render();toast("Pago registrado")});break}
     case"fin-trab":ev.preventDefault?.();finTrabSheet();break;
-    case"fin-trab-ok":{S.cfg.finanzas={...(S.cfg.finanzas||{}),trabajador:$("#ft-n").value.trim(),sueldo:num($("#ft-s").value)||0};if(S.cfgEdit)S.cfgEdit.finanzas=clone(S.cfg.finanzas);guardarCfg(S.cfg);closeSheet();render();break}
+    case"fin-trab-ok":{S.cfg.finanzas={...(S.cfg.finanzas||{}),trabajador:$("#ft-n").value.trim(),sueldo:numPesos($("#ft-s").value)};if(S.cfgEdit)S.cfgEdit.finanzas=clone(S.cfg.finanzas);guardarCfg(S.cfg);closeSheet();render();break}
     case"nuevo-cobro":cobroSheet(null,b.dataset.obra);break;
     case"editar-cobro":cobroSheet(id);break;
     case"guardar-cobro":{const t=S.cobroTmp;const valor=Math.round(num($("#cb-valor").value));const numero=Math.round(num($("#cb-num").value));
@@ -3808,6 +3815,7 @@ document.addEventListener("click",async ev=>{
   }
 });
 document.addEventListener("input",ev=>{
+  if(ev.target&&ev.target.dataset&&ev.target.dataset.moneda!==undefined){const e=ev.target,f=pesosTxt(e.value);if(e.value!==f){e.value=f;try{e.setSelectionRange(f.length,f.length)}catch(x){}}return}
   const t=ev.target;
   if(t.dataset.draftChk&&S.draft){S.draft[t.dataset.draftChk]=t.checked;render();return}
   if(t.dataset.pg&&S.pg){S.pg[t.dataset.pg]=t.value;return}
