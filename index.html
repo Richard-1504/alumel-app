@@ -465,7 +465,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.21.1";
+const APP_VER="2.21.2";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -2906,14 +2906,18 @@ function vFinanzas(){const D=finDatos(),P=S.finP,fz=S.cfg.finanzas||{},T={};D.Gs
   <div class="small muted" style="margin-top:8px">Entró = abonos que registras en cada obra (también los de sus cuentas de cobro), de las dos áreas. Salió = gastos que registres aquí. Una factura de material para bodega o para varias obras se registra completa como «Material».${fz.sueldo>0?` <a href="#" data-act="fin-trab">Cambiar pago semanal</a>`:""}</div>`}
 /* Nombres ya usados en ese tipo de gasto (los más recientes primero); en Trabajador también el del pago semanal */
 function gastoNombres(tipo){const L=[],ya=new Set(),add=n=>{n=String(n||"").trim();const k=n.toLowerCase();if(n&&!ya.has(k)){ya.add(k);L.push(n)}};
-  if(tipo==="Trabajador")add(S.cfg.finanzas?.trabajador);[...(S.gastos||[])].filter(g=>g.tipo===tipo).sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||"")).forEach(g=>add(g.quien));return L.slice(0,8)}
+  if(tipo==="Trabajador")add(S.cfg.finanzas?.trabajador);[...(S.gastos||[])].filter(g=>g.tipo===tipo).sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||"")).forEach(g=>add(g.quien));return L.slice(0,40)}
+/* lista de nombres que se va filtrando mientras escribes */
+const sinTilde=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+function gsFiltrar(){const i=$("#gs-quien"),box=$("#gs-sug");if(!i||!box)return;const q=sinTilde(i.value.trim());let n=0;
+  box.querySelectorAll(".gs-op").forEach(b=>{const v=b.dataset.v,ok=(!q||sinTilde(v).includes(q))&&sinTilde(v)!==q&&n<8;b.style.display=ok?"block":"none";if(ok)n++});box.hidden=!n}
 function gastoSheet(id,pre){const ex=id?(S.gastos||[]).find(g=>g.id===id):null,g=ex||{fecha:hoy(),tipo:"Material",valor:"",quien:"",nota:"",...pre};S.gastoTmp={...g};
   openSheet(()=>{const t=S.gastoTmp;return `<div class="sheet-h"><h2>${ex?"Editar":"Nuevo"} gasto</h2><button class="btn sm" data-act="cerrar">Cerrar</button></div>
    <div class="field"><label>Tipo</label><div class="seg" style="flex-wrap:wrap">${GTIPOS.map(x=>`<button data-act="gasto-tipo" data-v="${x}" aria-pressed="${t.tipo===x}">${x}</button>`).join("")}</div></div>
    <div class="fgrid"><div class="field"><label for="gs-val">Valor</label><input id="gs-val" inputmode="numeric" data-moneda value="${pesosTxt(t.valor)}" placeholder="$ 0"></div>
     <div class="field"><label for="gs-fec">Fecha</label><input id="gs-fec" type="date" value="${esc(t.fecha)}"></div>
     <div class="field full"><label for="gs-quien">${t.tipo==="Trabajador"?"Trabajador":"Proveedor o a quién"}</label><input id="gs-quien" value="${esc(t.quien||"")}" placeholder="Opcional" autocomplete="off">
-     ${(L=>L.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${L.map(n=>`<button class="chip" data-act="gasto-quien" data-v="${esc(n)}" aria-pressed="${(t.quien||"")===n}">${esc(n)}</button>`).join("")}</div>`:"")(gastoNombres(t.tipo))}</div>
+     ${(L=>L.length?`<div id="gs-sug" hidden style="margin-top:4px;border:1px solid var(--line);border-radius:12px;overflow:hidden">${L.map(n=>`<button type="button" class="gs-op" data-act="gasto-quien" data-v="${esc(n)}" style="display:block;width:100%;text-align:left;padding:11px 14px;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit">${esc(n)}</button>`).join("")}</div>`:"")(gastoNombres(t.tipo))}</div>
     <div class="field full"><label for="gs-nota">Nota</label><input id="gs-nota" value="${esc(t.nota||"")}" placeholder="Ej: factura 1234, aluminio para bodega"></div></div>
    <div class="row" style="margin-top:12px">${ex?`<button class="btn danger" data-act="gasto-borrar" data-id="${ex.id}">Borrar</button>`:""}<button class="btn pri grow" data-act="gasto-ok">Guardar</button></div>`})}
 function finTrabSheet(){const fz=S.cfg.finanzas||{};openSheet(()=>`<div class="sheet-h"><h2>Pago semanal</h2><button class="btn sm" data-act="cerrar">Cerrar</button></div>
@@ -3814,7 +3818,9 @@ document.addEventListener("click",async ev=>{
     case"guardar-cfg":{clearTimeout(S.cfgTimer);S.cfgTimer=null;const c=clone(S.cfgEdit);c.preciosEjemplo=false;try{await guardarCfg(c);S.cfgEdit=null;toast("Ajustes guardados");render()}catch(e){}break}
   }
 });
-document.addEventListener("input",ev=>{
+document.addEventListener("focusin",ev=>{if(ev.target&&ev.target.id==="gs-quien")gsFiltrar()});
+document.addEventListener("focusout",ev=>{if(ev.target&&ev.target.id==="gs-quien")setTimeout(()=>{const b=$("#gs-sug");if(b&&document.activeElement?.id!=="gs-quien")b.hidden=true},200)});
+document.addEventListener("input",ev=>{if(ev.target&&ev.target.id==="gs-quien"){gsFiltrar();return}
   if(ev.target&&ev.target.dataset&&ev.target.dataset.moneda!==undefined){const e=ev.target,f=pesosTxt(e.value);if(e.value!==f){e.value=f;try{e.setSelectionRange(f.length,f.length)}catch(x){}}return}
   const t=ev.target;
   if(t.dataset.draftChk&&S.draft){S.draft[t.dataset.draftChk]=t.checked;render();return}
