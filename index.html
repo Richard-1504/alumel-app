@@ -457,14 +457,14 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
   <div class="tabs-in">
     <button class="tab" data-act="go" data-v="obras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M12 3v18M3 12h9"/></svg>Obras</button>
     <button class="tab" data-act="go" data-v="cotizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M8 18h2M12 18h4"/></svg>Cotizar</button>
-    <button class="tab" data-act="go" data-v="cobros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Cobros</button>
+    <button class="tab" data-act="go" data-v="finanzas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Finanzas</button>
   </div>
 </nav>
 
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.19.0";
+const APP_VER="2.20.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -1713,8 +1713,8 @@ const backBtn=()=>`<button class="nav-back solo" data-act="atras">${CHEV}${esc(b
 function render(){DIVR=new WeakMap();
   const sinNav=S.view==="login"||S.view==="cargando";document.querySelector("nav.tabs").hidden=sinNav;document.querySelector("[data-v=ajustes].icon-btn").hidden=sinNav;
   document.querySelectorAll(".tab").forEach(t=>{const v=t.dataset.v,cur=S.view;
-    const map={obra:"obras",cliente:"clientes",cobro:"cobros"};t.setAttribute("aria-current",(map[cur]||cur)===v?"page":"false")});
-  const V={login:vLogin,cargando:vCargando,obras:vObras,obra:vObra,cotizar:vCotizar,cortes:vCortes,prod:vProd,pedido:vProd,bodega:vBodega,cobros:vCobros,finanzas:vFinanzas,cobro:vCobro,clientes:vClientes,cliente:vCliente,ajustes:vAjustes}[S.view]||vObras;
+    const map={obra:"obras",cliente:"clientes",cobro:"obras",cobros:"finanzas"};t.setAttribute("aria-current",(map[cur]||cur)===v?"page":"false")});
+  const V={login:vLogin,cargando:vCargando,obras:vObras,obra:vObra,cotizar:vCotizar,cortes:vCortes,prod:vProd,pedido:vProd,bodega:vBodega,cobros:vFinanzas,finanzas:vFinanzas,cobro:vCobro,clientes:vClientes,cliente:vCliente,ajustes:vAjustes}[S.view]||vObras;
   $("#main").innerHTML=V();navScroll(true);
 }
 /* Al hacer scroll solo se cambia una clase cuando hace falta (cambiar estilos en cada scroll hace que iOS dibuje mal las barras fijas) */
@@ -2827,7 +2827,7 @@ function vBodega(){const B=bodega(),G={},CV=S.cfg.division.vidrios||[];Object.en
   <span class="muted">Lo que tienes guardado. Es lo mismo que la casilla "Tengo" del pedido. Se suma cuando marcas "Llegó el pedido" y se descuenta cuando terminas una producción. Pon 0 para quitar algo.</span>
   <div class="sec-t">Templados de divisiones · ${esc(vidrioDivTxt())}</div>
   <div class="panel ipanel">${CV.length?`<div class="pd-r" style="padding-top:6px;padding-bottom:4px"><div class="pd-n"><span class="small muted">Medida</span><span class="row small muted" style="gap:6px;flex:none"><span style="width:60px;text-align:center">Fijos</span><span style="width:60px;text-align:center">Móviles</span>${CV.some(v=>+v.stock>0)?`<span style="width:60px;text-align:center">Sin definir</span>`:""}</span></div></div>`+CV.map((v,i)=>`<div class="pd-r"><div class="pd-n" style="align-items:center"><b>${esc(String(v.ancho).replace(".",","))} × ${esc(String(v.alto).replace(".",","))}</b><span class="row" style="gap:6px;flex:none">${["stockF","stockM",...(CV.some(v=>+v.stock>0)?["stock"]:[])].map(f=>`<input class="pd-in" style="width:60px" inputmode="numeric" data-catst="${i}|${f}" value="${+v[f]||0}" aria-label="${f==="stockF"?"Fijos":f==="stockM"?"Móviles":"Sin definir"} de ${v.ancho} x ${v.alto}">`).join("")}</span></div></div>`).join(""):`<div class="muted small" style="padding:14px 16px">Aún no hay medidas. Agrégalas abajo.</div>`}</div>
-  <span class="small muted">Es el mismo inventario de Ajustes → Divisiones. Al cotizar una división se escogen de aquí el fijo y el móvil (lo ideal: el móvil ${S.cfg.division.difMax??5} cm más ancho que el fijo; si no hay, con menos diferencia hasta iguales). Si no hay, igual te sugiere las medidas para pedirlas.</span>
+  <span class="small muted">Este es el único inventario de templados. Al cotizar una división se escogen de aquí el fijo y el móvil buscando la entrada más ancha; si no hay, te sugiere qué medidas comprar. Las reglas están en Ajustes → Medidas de fabricación.</span>
   ${apartadosHtml()}
   ${rotacionHtml()}
   <div class="sec-t">Agregar templado</div>
@@ -2891,8 +2891,8 @@ function finDatos(){const R=finRango(),en=f=>f&&f>=R.a&&f<=R.b,I=[];
 function vFinanzas(){const D=finDatos(),P=S.finP,fz=S.cfg.finanzas||{},T={};D.Gs.forEach(g=>T[g.tipo]=(T[g.tipo]||0)+(+g.valor||0));
   const mov=[...D.I.map(x=>({...x,in:1})),...D.Gs.map(g=>({...g,in:0}))].sort((x,y)=>(y.fecha||"").localeCompare(x.fecha||""));
   const st=(t,v,c)=>`<div class="stat"><div class="eyebrow">${t}</div><div class="v"${c?` style="color:${c}"`:""}>${moneyCorto(v)}</div>${Math.abs(v)>=1e6?`<div class="v-full">${money(v)}</div>`:""}</div>`;
-  return `${backBtn()}
-  <div class="head"><div><div class="eyebrow">Finanzas · todo el negocio</div><h1>Utilidad</h1></div><button class="btn pri" data-act="gasto-nuevo">+ Gasto</button></div>
+  return `${S.hist.length?backBtn():""}
+  <div class="head"><div><div class="eyebrow">Gastos y utilidad · todo el negocio</div><h1>Finanzas</h1></div><button class="btn pri" data-act="gasto-nuevo">+ Gasto</button></div>
   <div class="chips">${["semana","quincena","mes","año"].map(t=>`<button class="chip" data-act="fin-t" data-v="${t}" aria-pressed="${P.t===t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join("")}</div>
   <div class="row sp" style="margin:6px 0 10px"><button class="btn sm" data-act="fin-off" data-v="-1">‹</button><b>${D.R.lbl}</b><button class="btn sm" data-act="fin-off" data-v="1" ${P.off>=0?"disabled":""}>›</button></div>
   <div class="stats">${st("Entró",D.ent)}${st("Salió",D.sal)}${st("Utilidad",D.util,D.util>=0?"var(--ok)":"var(--bad)")}</div>
@@ -2900,7 +2900,7 @@ function vFinanzas(){const D=finDatos(),P=S.finP,fz=S.cfg.finanzas||{},T={};D.Gs
   ${D.sal?`<div class="sec-t">En qué se fue</div><div class="panel">${Object.entries(T).sort((a,b)=>b[1]-a[1]).map(([t,v])=>`<div style="margin:6px 0"><div class="row sp small"><span>${esc(t)}</span><b>${money(v)}</b></div><div style="height:8px;background:var(--line);border-radius:4px;overflow:hidden"><div style="height:100%;width:${v/D.sal*100}%;background:var(--acc,#c0782c)"></div></div></div>`).join("")}</div>`:""}
   <div class="sec-t">Movimientos</div>
   ${mov.length?`<div class="panel">${mov.map(m=>`<div class="row sp" style="padding:8px 0;border-bottom:1px solid var(--line);gap:8px;${m.in?"":"cursor:pointer"}"${m.in?"":` data-act="gasto-editar" data-id="${m.id}" role="button"`}><div class="grow"><div class="small"><b>${esc(m.in?m.que:m.tipo+(m.quien?" · "+m.quien:""))}</b></div><div class="small muted">${esc(m.fecha)}${!m.in&&m.nota?" · "+esc(m.nota):""}</div></div><b style="color:${m.in?"var(--ok)":"var(--bad)"};white-space:nowrap">${m.in?"+":"−"}${money(m.in?m.valor:+m.valor||0)}</b></div>`).join("")}</div>`:`<div class="empty">No hay movimientos en este periodo.</div>`}
-  <div class="small muted" style="margin-top:8px">Entró = abonos registrados en las obras y cuentas de cobro (de las dos áreas). Salió = gastos que registres aquí. Una factura de material para bodega o para varias obras se registra completa como «Material».${fz.sueldo>0?` <a href="#" data-act="fin-trab">Cambiar pago semanal</a>`:""}</div>`}
+  <div class="small muted" style="margin-top:8px">Entró = abonos que registras en cada obra (también los de sus cuentas de cobro), de las dos áreas. Salió = gastos que registres aquí. Una factura de material para bodega o para varias obras se registra completa como «Material».${fz.sueldo>0?` <a href="#" data-act="fin-trab">Cambiar pago semanal</a>`:""}</div>`}
 function gastoSheet(id,pre){const ex=id?(S.gastos||[]).find(g=>g.id===id):null,g=ex||{fecha:hoy(),tipo:"Material",valor:"",quien:"",nota:"",...pre};S.gastoTmp={...g};
   openSheet(()=>{const t=S.gastoTmp;return `<div class="sheet-h"><h2>${ex?"Editar":"Nuevo"} gasto</h2><button class="btn sm" data-act="cerrar">Cerrar</button></div>
    <div class="field"><label>Tipo</label><div class="seg" style="flex-wrap:wrap">${GTIPOS.map(x=>`<button data-act="gasto-tipo" data-v="${x}" aria-pressed="${t.tipo===x}">${x}</button>`).join("")}</div></div>
@@ -2913,24 +2913,6 @@ function finTrabSheet(){const fz=S.cfg.finanzas||{};openSheet(()=>`<div class="s
   <div class="fgrid"><div class="field"><label for="ft-n">Trabajador</label><input id="ft-n" value="${esc(fz.trabajador||"")}" placeholder="Nombre"></div><div class="field"><label for="ft-s">Sueldo semanal</label><input id="ft-s" inputmode="numeric" value="${fz.sueldo?Number(fz.sueldo).toLocaleString("es-CO"):""}" placeholder="$"></div></div>
   <div class="small muted" style="margin:6px 0">Con esto aparece el botón «Pagar semana»: un toque y queda el gasto registrado con la fecha de hoy.</div>
   <button class="btn pri block" data-act="fin-trab-ok">Guardar</button>`)}
-function vCobros(){
-  const CB=S.cobros.filter(enArea),vivos=CB.filter(c=>!c.anulada);
-  const total=vivos.reduce((s,c)=>s+(+c.valor||0),0),ab=vivos.reduce((s,c)=>s+saldoCobro(c).ab,0);
-  const f=S.filtroCobros;
-  let list=CB.filter(c=>f==="todas"?true:f==="pendientes"?(!c.anulada&&saldoCobro(c).saldo>0):(!c.anulada&&saldoCobro(c).saldo<=0));
-  list.sort((a,b)=>(b.numero||0)-(a.numero||0));
-  return `
-  ${S.hist.length?backBtn():""}
-  <div class="head"><div><div class="eyebrow">Cuentas de cobro · ${AREAS[S.area].nombre}</div><h1>Cobros</h1></div><div class="row" style="gap:8px"><button class="btn" data-act="go" data-v="finanzas">Utilidad</button><button class="btn pri" data-act="nuevo-cobro">+ Cuenta de cobro</button></div></div>
-  <div class="stats"><div class="stat"><div class="eyebrow">Facturado</div><div class="v">${moneyCorto(total)}</div>${Math.abs(total)>=1e6?`<div class="v-full">${money(total)}</div>`:""}</div>
-   <div class="stat"><div class="eyebrow">Recibido</div><div class="v">${moneyCorto(ab)}</div>${Math.abs(ab)>=1e6?`<div class="v-full">${money(ab)}</div>`:""}</div>
-   <div class="stat"><div class="eyebrow">Saldo</div><div class="v">${moneyCorto(total-ab)}</div>${Math.abs(total-ab)>=1e6?`<div class="v-full">${money(total-ab)}</div>`:""}</div></div>
-  <div class="chips">${[["pendientes","Pendientes"],["pagadas","Pagadas"],["todas","Todas"]].map(([k,t])=>`<button class="chip" data-act="filtro-cobros" data-v="${k}" aria-pressed="${f===k}">${t}</button>`).join("")}</div>
-  ${list.length?`<div class="list">${list.map(c=>{const cl=cliente(c.clienteId),s=saldoCobro(c);return `
-   <button class="li" data-act="ver-cobro" data-id="${c.id}"><div class="grow"><div class="eyebrow">No. ${numCobro(c)} · ${fechaCorta(c.fecha)}</div><div class="t">${esc(cl?.nombre||"Sin cliente")}</div><div class="small muted">${esc(c.concepto||"")}</div></div>
-   <div class="r"><span class="num" style="font-weight:600">${money(c.valor)}</span>${s.saldo>0&&s.ab>0&&!c.anulada?`<span class="small muted num">Debe ${money(s.saldo)}</span>`:""}${cobroPill(c)}</div></button>`}).join("")}</div>`
-  :emptyBox(CB.length?"Nada en este filtro":"Sin cuentas de cobro",CB.length?"Cambia el filtro.":"Crea una cuenta de cobro desde una obra o desde aquí. Se numeran solas en orden y salen en PDF.",`<button class="btn pri" data-act="nuevo-cobro">Crear cuenta de cobro</button>`)}`;
-}
 function siguienteRecibo(){return Math.max(+S.cfg.reciboInicio||1,...S.obras.flatMap(o=>(o.abonos||[]).map(a=>(+a.rc||0)+1)))}
 const FORMAS=["Efectivo","Transferencia","Nequi","Daviplata","Consignación","Otro"];
 const formaSel=id=>`<select id="${id}">${FORMAS.map(f=>`<option>${f}</option>`).join("")}</select>`;
@@ -2940,7 +2922,7 @@ function pagosOrdenados(o){const L=(o.abonos||[]).map((a,i)=>({...a,i,src:"obra"
   return L.map((a,k)=>({...a,k})).sort((a,b)=>(a.fecha||"").localeCompare(b.fecha||"")||a.k-b.k)}
 function siguienteCobro(area){area=area||S.area;return Math.max((area==="vidrios"?S.cfg.cobroInicioVid:S.cfg.cobroInicio)||1,...S.cobros.filter(c=>areaDe(c)===area).map(c=>(+c.numero||0)+1))}
 function vCobro(){
-  const c=S.cobros.find(x=>x.id===S.param);if(!c)return emptyBox("Cuenta no encontrada","",`<button class="btn" data-act="go" data-v="cobros">Volver</button>`);
+  const c=S.cobros.find(x=>x.id===S.param);if(!c)return emptyBox("Cuenta no encontrada","",`<button class="btn" data-act="go" data-v="obras">Volver</button>`);
   const cl=cliente(c.clienteId),o=obra(c.obraId),s=saldoCobro(c);
   return `${backBtn()}
   <div class="head"><div class="grow"><div class="eyebrow">Cuenta de cobro · ${fechaLarga(c.fecha)}</div><h1>No. ${numCobro(c)}</h1></div>${cobroPill(c)}</div>
@@ -3118,16 +3100,11 @@ function vAjustes(){
     <span class="small muted">Cada pieza toma sola su instalación según su tamaño (80 × 160 = 1,28 m²). En la cotización se puede cambiar tocando la medida.</span>
    <span class="small muted">Con "Cobrar vidrio por láminas" en la cotización, se cobra la lámina cuando lo que sale de ella por m² vale más que la lámina.</span>`)}
 
-  ${sec("aj-templados","Vidrios templados · divisiones","Precio por m², mandado a hacer e inventario",`<div class="fgrid">
+  ${sec("aj-templados","Vidrios templados · divisiones","Precio por m² y mandado a hacer",`<div class="fgrid">
    <div class="field"><label for="dv-esp2">Espesor del vidrio</label><input id="dv-esp2" data-cfg="division.espesor" value="${esc(c.division.espesor||"8 mm")}"></div>
    ${fld("dv-m2","Templado estándar $/m²","division.templadoM2",c.division.templadoM2)}
    ${fld("dv-esp","Mandado a hacer $/m²","division.especialM2",c.division.especialM2)}</div>
-   <div class="row sp"><h3>Inventario de vidrios templados</h3><button class="btn sm" data-act="add-vtemp">+ Medida</button></div>
-   ${c.division.vidrios.length?`<div class="tbl-wrap"><table><thead><tr><th class="n">Ancho (cm)</th><th class="n">Alto (cm)</th><th class="n">Fijos</th><th class="n">Móviles</th>${c.division.vidrios.some(v=>+v.stock>0)?`<th class="n">Sin definir</th>`:""}<th></th></tr></thead><tbody>
-   ${c.division.vidrios.map((v,i)=>`<tr><td class="n">${inp("division.vidrios."+i+".ancho",v.ancho,"Ancho",70,true)}</td><td class="n">${inp("division.vidrios."+i+".alto",v.alto,"Alto",70,true)}</td>
-    <td class="n">${inp("division.vidrios."+i+".stockF",v.stockF||0,"Fijos",56)}</td><td class="n">${inp("division.vidrios."+i+".stockM",v.stockM||0,"Móviles",56)}</td>${c.division.vidrios.some(v=>+v.stock>0)?`<td class="n">${inp("division.vidrios."+i+".stock",v.stock||0,"Sin definir",56)}</td>`:""}<td class="n"><button class="btn sm danger" data-act="del-vtemp" data-i="${i}" aria-label="Quitar">✕</button></td></tr>`).join("")}</tbody></table></div>`
-    :`<span class="small muted">Agrega las medidas estándar que manejas (ancho × alto) y cuántas tienes.</span>`}
-   <span class="small muted">Al aprobar una cotización se descuentan del stock los vidrios estándar que usa; si cancelas la aprobación, se devuelven.</span>`)}
+   <div class="row sp" style="margin-top:8px"><span class="small muted">El inventario de templados (qué medidas tienes y cuántas) se maneja en Bodega.</span><button class="btn sm" data-act="go" data-v="bodega">Ir a Bodega</button></div>`)}
 
   ${sec("aj-divac","Divisiones en aluminio y acrílico","Perfiles de ducha, láminas de acrílico y accesorios",`<div class="small muted" style="margin-bottom:6px">Perfiles: precio de la tira y forma de cobro. ${esc(MODOS_AYUDA)}</div>
     ${[["cabezal","Cabezal ducha"],["sillar","Sillar ducha"],["jamba","Jamba ducha"],["toallero","Barra toallero"]].map(([k,n])=>`<div class="pf"><div class="row" style="gap:8px;flex-wrap:nowrap"><div class="grow"><b>${n}</b> <span class="small muted">$/tira</span></div></div><div class="pf-c">${inp("divac.perfiles."+k,c.divac.perfiles[k],"Precio "+n)}${selModo("divac.cobroP."+k,(c.divac.cobroP||{})[k]||"metro",n)}</div></div>`).join("")}
