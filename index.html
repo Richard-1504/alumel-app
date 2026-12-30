@@ -464,7 +464,7 @@ nav.tabs{position:relative;left:auto;right:auto;bottom:auto;flex:none;transform:
 <div id="sheet-root"></div>
 
 <script>
-const APP_VER="2.18.1";
+const APP_VER="2.19.0";
 /* ============ Datos base ============ */
 const TIPOS = {
   s744:       {nombre:"Ventana serie 744",   corto:"Serie 744", serie:true},
@@ -550,7 +550,7 @@ const DEFAULT_CFG = {
 };
 
 /* ============ Estado ============ */
-const S = {cfg:clone(DEFAULT_CFG), cfgExists:false, clientes:[], obras:[], cobros:[], borradores:[], producciones:[], loaded:{}, view:"obras", param:null,
+const S = {cfg:clone(DEFAULT_CFG), cfgExists:false, clientes:[], obras:[], cobros:[], borradores:[], producciones:[], gastos:[], loaded:{}, view:"obras", param:null,
   filtroObras:"activas", filtroCobros:"pendientes", buscar:"", draft:null, cortesObra:"", db:null, dl:null, offline:false, readonly:false};
 S.area=(()=>{try{return localStorage.getItem("alumel-area")==="vidrios"?"vidrios":"taller"}catch(e){return "taller"}})();
 function clone(o){return JSON.parse(JSON.stringify(o))}
@@ -1632,7 +1632,7 @@ function sketch(it){if(it.tipo==="otro")return "";if(it.tipo==="divac"&&it.forma
 }
 
 /* ============ Almacenamiento ============ */
-const COLS=["clientes","obras","cobros","borradores","producciones"];
+const COLS=["clientes","obras","cobros","borradores","producciones","gastos"];
 async function guardar(col,id,data){
   if(S.readonly){toast("No tienes permiso para guardar.");throw new Error("readonly")}
   data={...data,id,actualizado:new Date().toISOString(),por:S.user?.email||""};
@@ -1649,8 +1649,8 @@ function errGuardar(e){
   else toast("No se pudo guardar en la nube: "+(e?.message||"error"));
   setSync();
 }
-function saveLocal(){try{localStorage.setItem("alumel-local",JSON.stringify({cfg:S.cfg,clientes:S.clientes,obras:S.obras,cobros:S.cobros,borradores:S.borradores,producciones:S.producciones}))}catch(e){}}
-function loadLocal(){try{const d=JSON.parse(localStorage.getItem("alumel-local")||"null");if(d){S.cfg=migrarCfg(mergeCfg(DEFAULT_CFG,d.cfg||{}));S.clientes=d.clientes||[];S.obras=d.obras||[];normEstados();S.cobros=d.cobros||[];S.borradores=d.borradores||[];S.producciones=d.producciones||[]}}catch(e){}}
+function saveLocal(){try{localStorage.setItem("alumel-local",JSON.stringify({cfg:S.cfg,clientes:S.clientes,obras:S.obras,cobros:S.cobros,borradores:S.borradores,producciones:S.producciones,gastos:S.gastos}))}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem("alumel-local")||"null");if(d){S.cfg=migrarCfg(mergeCfg(DEFAULT_CFG,d.cfg||{}));S.clientes=d.clientes||[];S.obras=d.obras||[];normEstados();S.cobros=d.cobros||[];S.borradores=d.borradores||[];S.producciones=d.producciones||[];S.gastos=d.gastos||[]}}catch(e){}}
 function setSync(){const el=$("#sync");if(!el)return;
   if(S.offline){el.textContent="Solo este equipo";el.className="sync err";return}
   if(S.readonly){el.textContent="Sin permiso";el.className="sync err";return}
@@ -1714,7 +1714,7 @@ function render(){DIVR=new WeakMap();
   const sinNav=S.view==="login"||S.view==="cargando";document.querySelector("nav.tabs").hidden=sinNav;document.querySelector("[data-v=ajustes].icon-btn").hidden=sinNav;
   document.querySelectorAll(".tab").forEach(t=>{const v=t.dataset.v,cur=S.view;
     const map={obra:"obras",cliente:"clientes",cobro:"cobros"};t.setAttribute("aria-current",(map[cur]||cur)===v?"page":"false")});
-  const V={login:vLogin,cargando:vCargando,obras:vObras,obra:vObra,cotizar:vCotizar,cortes:vCortes,prod:vProd,pedido:vProd,bodega:vBodega,cobros:vCobros,cobro:vCobro,clientes:vClientes,cliente:vCliente,ajustes:vAjustes}[S.view]||vObras;
+  const V={login:vLogin,cargando:vCargando,obras:vObras,obra:vObra,cotizar:vCotizar,cortes:vCortes,prod:vProd,pedido:vProd,bodega:vBodega,cobros:vCobros,finanzas:vFinanzas,cobro:vCobro,clientes:vClientes,cliente:vCliente,ajustes:vAjustes}[S.view]||vObras;
   $("#main").innerHTML=V();navScroll(true);
 }
 /* Al hacer scroll solo se cambia una clase cuando hace falta (cambiar estilos en cada scroll hace que iOS dibuje mal las barras fijas) */
@@ -2873,6 +2873,46 @@ const minus=t=>String(t||"").split(" ").map(w=>/[0-9]/.test(w)&&/[A-Za-z]/.test(
 
 
 /* --- Cobros --- */
+/* ============ Finanzas: lo que entra (abonos de obras y cuentas de cobro) − lo que sale (gastos) = utilidad ============ */
+const GTIPOS=["Material","Trabajador","Transporte","Herramienta","Local y servicios","Otros"];
+const isoD=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+function finRango(){const P=S.finP=S.finP||{t:"mes",off:0},n=new Date();n.setHours(12,0,0,0);let a,b,lbl;
+  if(P.t==="semana"){a=new Date(n);a.setDate(a.getDate()-((a.getDay()+6)%7)+7*P.off);b=new Date(a);b.setDate(b.getDate()+6);lbl=`${a.getDate()} ${MESES[a.getMonth()].slice(0,3)} – ${b.getDate()} ${MESES[b.getMonth()].slice(0,3)}`}
+  else if(P.t==="quincena"){let y=n.getFullYear(),m=n.getMonth(),q=n.getDate()>15?1:0,k=q+P.off;m+=Math.floor(k/2);q=((k%2)+2)%2;a=new Date(y,m,q?16:1,12);b=q?new Date(y,m+1,0,12):new Date(y,m,15,12);lbl=`${q?"2.ª":"1.ª"} quincena de ${MESES[a.getMonth()]} ${a.getFullYear()}`}
+  else if(P.t==="año"){a=new Date(n.getFullYear()+P.off,0,1,12);b=new Date(n.getFullYear()+P.off,11,31,12);lbl=String(a.getFullYear())}
+  else{a=new Date(n.getFullYear(),n.getMonth()+P.off,1,12);b=new Date(a.getFullYear(),a.getMonth()+1,0,12);lbl=MESES[a.getMonth()].replace(/^./,c=>c.toUpperCase())+" "+a.getFullYear()}
+  return {a:isoD(a),b:isoD(b),lbl}}
+function finDatos(){const R=finRango(),en=f=>f&&f>=R.a&&f<=R.b,I=[];
+  for(const o of S.obras||[])for(const x of o.abonos||[])if(en(x.fecha))I.push({fecha:x.fecha,valor:+x.valor||0,que:tituloObra(o)});
+  for(const c of S.cobros||[]){if(c.anulada)continue;for(const x of c.abonos||[])if(en(x.fecha))I.push({fecha:x.fecha,valor:+x.valor||0,que:"Cuenta de cobro No. "+numCobro(c)})}
+  const Gs=(S.gastos||[]).filter(g=>en(g.fecha));const ent=I.reduce((s,x)=>s+x.valor,0),sal=Gs.reduce((s,g)=>s+(+g.valor||0),0);
+  return {R,I,Gs,ent,sal,util:ent-sal}}
+function vFinanzas(){const D=finDatos(),P=S.finP,fz=S.cfg.finanzas||{},T={};D.Gs.forEach(g=>T[g.tipo]=(T[g.tipo]||0)+(+g.valor||0));
+  const mov=[...D.I.map(x=>({...x,in:1})),...D.Gs.map(g=>({...g,in:0}))].sort((x,y)=>(y.fecha||"").localeCompare(x.fecha||""));
+  const st=(t,v,c)=>`<div class="stat"><div class="eyebrow">${t}</div><div class="v"${c?` style="color:${c}"`:""}>${moneyCorto(v)}</div>${Math.abs(v)>=1e6?`<div class="v-full">${money(v)}</div>`:""}</div>`;
+  return `${backBtn()}
+  <div class="head"><div><div class="eyebrow">Finanzas · todo el negocio</div><h1>Utilidad</h1></div><button class="btn pri" data-act="gasto-nuevo">+ Gasto</button></div>
+  <div class="chips">${["semana","quincena","mes","año"].map(t=>`<button class="chip" data-act="fin-t" data-v="${t}" aria-pressed="${P.t===t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join("")}</div>
+  <div class="row sp" style="margin:6px 0 10px"><button class="btn sm" data-act="fin-off" data-v="-1">‹</button><b>${D.R.lbl}</b><button class="btn sm" data-act="fin-off" data-v="1" ${P.off>=0?"disabled":""}>›</button></div>
+  <div class="stats">${st("Entró",D.ent)}${st("Salió",D.sal)}${st("Utilidad",D.util,D.util>=0?"var(--ok)":"var(--bad)")}</div>
+  ${fz.sueldo>0?`<button class="btn block" data-act="gasto-semana" style="margin:10px 0">Pagar semana${fz.trabajador?" a "+esc(fz.trabajador):""} · ${money(fz.sueldo)}</button>`:`<button class="btn block" data-act="fin-trab" style="margin:10px 0">Configurar pago semanal del trabajador</button>`}
+  ${D.sal?`<div class="sec-t">En qué se fue</div><div class="panel">${Object.entries(T).sort((a,b)=>b[1]-a[1]).map(([t,v])=>`<div style="margin:6px 0"><div class="row sp small"><span>${esc(t)}</span><b>${money(v)}</b></div><div style="height:8px;background:var(--line);border-radius:4px;overflow:hidden"><div style="height:100%;width:${v/D.sal*100}%;background:var(--acc,#c0782c)"></div></div></div>`).join("")}</div>`:""}
+  <div class="sec-t">Movimientos</div>
+  ${mov.length?`<div class="panel">${mov.map(m=>`<div class="row sp" style="padding:8px 0;border-bottom:1px solid var(--line);gap:8px;${m.in?"":"cursor:pointer"}"${m.in?"":` data-act="gasto-editar" data-id="${m.id}" role="button"`}><div class="grow"><div class="small"><b>${esc(m.in?m.que:m.tipo+(m.quien?" · "+m.quien:""))}</b></div><div class="small muted">${esc(m.fecha)}${!m.in&&m.nota?" · "+esc(m.nota):""}</div></div><b style="color:${m.in?"var(--ok)":"var(--bad)"};white-space:nowrap">${m.in?"+":"−"}${money(m.in?m.valor:+m.valor||0)}</b></div>`).join("")}</div>`:`<div class="empty">No hay movimientos en este periodo.</div>`}
+  <div class="small muted" style="margin-top:8px">Entró = abonos registrados en las obras y cuentas de cobro (de las dos áreas). Salió = gastos que registres aquí. Una factura de material para bodega o para varias obras se registra completa como «Material».${fz.sueldo>0?` <a href="#" data-act="fin-trab">Cambiar pago semanal</a>`:""}</div>`}
+function gastoSheet(id,pre){const ex=id?(S.gastos||[]).find(g=>g.id===id):null,g=ex||{fecha:hoy(),tipo:"Material",valor:"",quien:"",nota:"",...pre};S.gastoTmp={...g};
+  openSheet(()=>{const t=S.gastoTmp;return `<div class="sheet-h"><h2>${ex?"Editar":"Nuevo"} gasto</h2><button class="btn sm" data-act="cerrar">Cerrar</button></div>
+   <div class="field"><label>Tipo</label><div class="seg" style="flex-wrap:wrap">${GTIPOS.map(x=>`<button data-act="gasto-tipo" data-v="${x}" aria-pressed="${t.tipo===x}">${x}</button>`).join("")}</div></div>
+   <div class="fgrid"><div class="field"><label for="gs-val">Valor</label><input id="gs-val" inputmode="numeric" value="${t.valor?Number(t.valor).toLocaleString("es-CO"):""}" placeholder="$"></div>
+    <div class="field"><label for="gs-fec">Fecha</label><input id="gs-fec" type="date" value="${esc(t.fecha)}"></div>
+    <div class="field full"><label for="gs-quien">${t.tipo==="Trabajador"?"Trabajador":"Proveedor o a quién"}</label><input id="gs-quien" value="${esc(t.quien||"")}" placeholder="Opcional"></div>
+    <div class="field full"><label for="gs-nota">Nota</label><input id="gs-nota" value="${esc(t.nota||"")}" placeholder="Ej: factura 1234, aluminio para bodega"></div></div>
+   <div class="row" style="margin-top:12px">${ex?`<button class="btn danger" data-act="gasto-borrar" data-id="${ex.id}">Borrar</button>`:""}<button class="btn pri grow" data-act="gasto-ok">Guardar</button></div>`})}
+function finTrabSheet(){const fz=S.cfg.finanzas||{};openSheet(()=>`<div class="sheet-h"><h2>Pago semanal</h2><button class="btn sm" data-act="cerrar">Cerrar</button></div>
+  <div class="fgrid"><div class="field"><label for="ft-n">Trabajador</label><input id="ft-n" value="${esc(fz.trabajador||"")}" placeholder="Nombre"></div><div class="field"><label for="ft-s">Sueldo semanal</label><input id="ft-s" inputmode="numeric" value="${fz.sueldo?Number(fz.sueldo).toLocaleString("es-CO"):""}" placeholder="$"></div></div>
+  <div class="small muted" style="margin:6px 0">Con esto aparece el botón «Pagar semana»: un toque y queda el gasto registrado con la fecha de hoy.</div>
+  <button class="btn pri block" data-act="fin-trab-ok">Guardar</button>`)}
 function vCobros(){
   const CB=S.cobros.filter(enArea),vivos=CB.filter(c=>!c.anulada);
   const total=vivos.reduce((s,c)=>s+(+c.valor||0),0),ab=vivos.reduce((s,c)=>s+saldoCobro(c).ab,0);
@@ -2881,7 +2921,7 @@ function vCobros(){
   list.sort((a,b)=>(b.numero||0)-(a.numero||0));
   return `
   ${S.hist.length?backBtn():""}
-  <div class="head"><div><div class="eyebrow">Cuentas de cobro · ${AREAS[S.area].nombre}</div><h1>Cobros</h1></div><button class="btn pri" data-act="nuevo-cobro">+ Cuenta de cobro</button></div>
+  <div class="head"><div><div class="eyebrow">Cuentas de cobro · ${AREAS[S.area].nombre}</div><h1>Cobros</h1></div><div class="row" style="gap:8px"><button class="btn" data-act="go" data-v="finanzas">Utilidad</button><button class="btn pri" data-act="nuevo-cobro">+ Cuenta de cobro</button></div></div>
   <div class="stats"><div class="stat"><div class="eyebrow">Facturado</div><div class="v">${moneyCorto(total)}</div>${Math.abs(total)>=1e6?`<div class="v-full">${money(total)}</div>`:""}</div>
    <div class="stat"><div class="eyebrow">Recibido</div><div class="v">${moneyCorto(ab)}</div>${Math.abs(ab)>=1e6?`<div class="v-full">${money(ab)}</div>`:""}</div>
    <div class="stat"><div class="eyebrow">Saldo</div><div class="v">${moneyCorto(total-ab)}</div>${Math.abs(total-ab)>=1e6?`<div class="v-full">${money(total-ab)}</div>`:""}</div></div>
@@ -3698,6 +3738,17 @@ document.addEventListener("click",async ev=>{
       try{await guardar("clientes",id2,data);toast("Cliente guardado");if(S.clienteFrom==="cotizar"&&S.draft){S.draft.clienteId=id2;S.draft.clienteNombre="";if(!S.draft.direccion)S.draft.direccion=data.direccion}
       if(S.clienteFrom==="obra"){const o=obra(S.clienteObra);if(o)await guardar("obras",o.id,{...o,clienteId:id2,clienteNombre:""})}closeSheet()}catch(e){}break}
     case"borrar-cliente":confirmar("Se borra el cliente. Sus obras y cuentas quedan sin cliente asignado.","Eliminar cliente",async()=>{await borrar("clientes",id);go("clientes")});break;
+    case"fin-t":S.finP={t:b.dataset.v,off:0};render();break;
+    case"fin-off":S.finP.off=Math.min(0,(S.finP.off||0)+(+b.dataset.v));render();break;
+    case"gasto-nuevo":gastoSheet(null);break;
+    case"gasto-editar":gastoSheet(b.dataset.id);break;
+    case"gasto-tipo":{const t=S.gastoTmp;t.valor=num($("#gs-val").value)||t.valor;t.fecha=$("#gs-fec").value||t.fecha;t.quien=$("#gs-quien").value;t.nota=$("#gs-nota").value;t.tipo=b.dataset.v;refreshSheet();break}
+    case"gasto-ok":{const t=S.gastoTmp,v=num($("#gs-val").value);if(!(v>0)){toast("Escribe el valor");break}
+      const id2=t.id||("g"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));try{await guardar("gastos",id2,{...t,valor:v,fecha:$("#gs-fec").value||hoy(),quien:$("#gs-quien").value.trim(),nota:$("#gs-nota").value.trim()});closeSheet();render();toast("Gasto guardado")}catch(e){}break}
+    case"gasto-borrar":{const gid=b.dataset.id;confirmar("Se borra este gasto.","Borrar",async()=>{await borrar("gastos",gid);closeSheet();render()});break}
+    case"gasto-semana":{const fz=S.cfg.finanzas||{};confirmar(`Registrar el pago de la semana${fz.trabajador?" a "+fz.trabajador:""} por ${money(fz.sueldo)} con fecha de hoy.`,"Registrar",async()=>{const id2="g"+Date.now().toString(36);await guardar("gastos",id2,{fecha:hoy(),tipo:"Trabajador",valor:+fz.sueldo,quien:fz.trabajador||"",nota:"Pago semanal"});closeSheet();render();toast("Pago registrado")});break}
+    case"fin-trab":ev.preventDefault?.();finTrabSheet();break;
+    case"fin-trab-ok":{S.cfg.finanzas={...(S.cfg.finanzas||{}),trabajador:$("#ft-n").value.trim(),sueldo:num($("#ft-s").value)||0};if(S.cfgEdit)S.cfgEdit.finanzas=clone(S.cfg.finanzas);guardarCfg(S.cfg);closeSheet();render();break}
     case"nuevo-cobro":cobroSheet(null,b.dataset.obra);break;
     case"editar-cobro":cobroSheet(id);break;
     case"guardar-cobro":{const t=S.cobroTmp;const valor=Math.round(num($("#cb-valor").value));const numero=Math.round(num($("#cb-num").value));
